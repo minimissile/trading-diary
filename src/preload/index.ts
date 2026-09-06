@@ -187,6 +187,7 @@ const desktopApi: DesktopApi = {
     listNews: (symbol, pageSize) => ipcRenderer.invoke(ipcChannels.marketListNews, { symbol, pageSize }),
     listKlines: (symbol, period, adjust, limit, beforeTimestamp) =>
       ipcRenderer.invoke(ipcChannels.marketListKlines, { symbol, period, adjust, limit, beforeTimestamp }),
+    getIntraday: (symbol, date) => ipcRenderer.invoke(ipcChannels.marketGetIntraday, { symbol, date }),
   },
   watchlist: {
     getQuotes: (reconnect) => ipcRenderer.invoke(ipcChannels.watchlistGetQuotes, { reconnect }),

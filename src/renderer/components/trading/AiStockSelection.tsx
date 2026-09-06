@@ -1,8 +1,9 @@
+import { useChartSourceState } from '../../hooks/useChartSourceState';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Empty, Form, Input, InputNumber, Segmented, Select, Skeleton, Table, Tag } from 'antd';
 import { KeyOutlined, SearchOutlined, SaveOutlined } from '@ant-design/icons';
-import { Link } from 'react-router';
+import { ChartLink } from '../chart/ChartLink';
 import {
   SELECTION_PLATFORMS,
   aiSelectionQuerySchema,
@@ -11,7 +12,6 @@ import {
   type AiSelectionStock,
   type SelectionPlatform,
 } from '../../../shared/strategy/ai-selection';
-import { buildPositionChartPath } from '../../router/paths';
 
 const stateKey = ['stock-strategy', 'ai-selection'] as const;
 const api = (): typeof window.desktop.stockStrategy.aiSelection => window.desktop.stockStrategy.aiSelection;
@@ -55,8 +55,8 @@ function SelectionWorkspace({
   const client = useQueryClient();
   const { message } = App.useApp();
   const [settings, setSettings] = useState(state.settings);
-  const [result, setResult] = useState<AiSelectionResult | null>(null);
-  const [selected, setSelected] = useState<string[] | null>(null);
+  const [result, setResult] = useChartSourceState<AiSelectionResult | null>('ai-selection:result', null);
+  const [selected, setSelected] = useChartSourceState<string[] | null>('ai-selection:selected', null);
   const [validation, setValidation] = useState<string | null>(null);
   const platform = settings.platform;
   const info = SELECTION_PLATFORMS[platform];
@@ -242,7 +242,9 @@ function SelectionWorkspace({
                 width: 150,
                 render: (_, stock) => (
                   <span>
-                    <Link to={buildPositionChartPath(stock.symbol)}>{stock.name}</Link>
+                    <ChartLink symbol={stock.symbol} items={snapshot.stocks} title="智能选股">
+                      {stock.name}
+                    </ChartLink>
                     <small className="ui-cell-secondary">{stock.symbol}</small>
                   </span>
                 ),

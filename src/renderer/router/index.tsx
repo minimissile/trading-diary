@@ -34,6 +34,8 @@ export function AppRouter(): React.JSX.Element {
     <HashRouter>
       <Routes>
         {import.meta.env.DEV ? <Route path="/dev/ui-components" element={<UiComponentsPage />} /> : null}
+        <Route path={routePaths.chartWorkspace} element={<SymbolChartPage />} />
+        <Route path={routePaths.positionChart} element={<SymbolChartPage />} />
         <Route element={<AppShell />}>
           <Route path={routePaths.home} element={<HomePage />} />
           <Route path={routePaths.plans} element={<PlansPage />} />
@@ -51,7 +53,6 @@ export function AppRouter(): React.JSX.Element {
           <Route path={routePaths.positions} element={<PositionsPage />} />
           <Route path={routePaths.positionHistory} element={<PositionHistoryPage />} />
           <Route path={routePaths.positionPnlCalendar} element={<PnlCalendarPage />} />
-          <Route path={routePaths.positionChart} element={<SymbolChartPage />} />
           <Route path={routePaths.dividends} element={<DividendsPage />} />
           <Route path={routePaths.accounts} element={<AccountsPage />} />
           <Route path={routePaths.sip} element={<SipPage />} />

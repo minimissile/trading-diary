@@ -17,20 +17,6 @@
   height: 0;
 }
 
-/* Reserve space inside scroll containers only; the app viewport stays full width. */
-.app-page-scroll,
-.primary-nav,
-.ant-table-body,
-.ant-table-content,
-.ant-modal-wrap,
-.ant-modal-body,
-.background-picker,
-.ai-stream-preview,
-.renderer-fatal pre,
-textarea {
-  scrollbar-gutter: stable;
-}
-
 body {
   margin: 0;
   min-width: 320px;

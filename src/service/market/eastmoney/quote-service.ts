@@ -13,7 +13,6 @@ import {
   isPlausiblePrevClose,
   normalizeHongKongSymbol,
   normalizeSymbol,
-  scalePrice,
   toF10Code,
   toSecid,
   toSecidForVenue,
@@ -22,23 +21,28 @@ import {
 interface UlistRow {
   f2?: number;
   f3?: number;
+  f4?: number;
+  f5?: number;
+  f6?: number;
+  f7?: number;
+  f8?: number;
   f9?: number;
+  f10?: number;
   f12?: string;
   f14?: string;
+  f15?: number;
+  f16?: number;
+  f17?: number;
+  f18?: number;
+  f20?: number;
+  f21?: number;
   f23?: number;
-  f43?: number;
-  f44?: number;
-  f45?: number;
-  f46?: number;
-  f47?: number;
-  f48?: number;
-  f57?: string;
-  f58?: string;
-  f60?: number;
+  f124?: number;
   f133?: number;
-  f169?: number;
-  f170?: number;
 }
+
+// ulist and stock/get use different field IDs. fltt=2 returns decimal prices in both.
+const ULIST_FIELDS = 'f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f14,f15,f16,f17,f18,f20,f21,f23,f124,f133';
 
 interface UlistResponse {
   rc: number;
@@ -46,7 +50,7 @@ interface UlistResponse {
 }
 
 interface StockGetResponse {
-  data?: UlistRow | null;
+  data?: Record<string, unknown> | null;
 }
 
 interface FundMnfInfoRow {
@@ -115,9 +119,7 @@ export async function getQuoteByVenue(venue: InstrumentVenue, symbolInput: strin
   return fetchExchangeQuote(instrument);
 }
 
-export async function getQuotesByVenue(
-  items: Array<{ venue: InstrumentVenue; symbol: string }>,
-): Promise<MarketQuote[]> {
+export async function getQuotesByVenue(items: Array<{ venue: InstrumentVenue; symbol: string }>): Promise<MarketQuote[]> {
   if (items.length === 0) return [];
 
   const instruments = items.map((item) => buildInstrumentForVenue(item.venue, item.symbol));
@@ -129,19 +131,14 @@ export async function getQuotesByVenue(
 
   const url = eastMoneyPushUrl('/api/qt/ulist.np/get');
   url.searchParams.set('fltt', '2');
-  url.searchParams.set(
-    'fields',
-    'f2,f3,f9,f12,f14,f23,f43,f44,f45,f46,f47,f48,f57,f58,f60,f133,f169,f170',
-  );
+  url.searchParams.set('fields', ULIST_FIELDS);
   url.searchParams.set('secids', [...secidBySymbol.values()].join(','));
 
   try {
     const payload = await eastMoneyFetchJson<UlistResponse>(url, { referer: EASTMONEY_QUOTE_REFERER });
     const rows = payload.rc === 0 ? (payload.data?.diff ?? []) : [];
     const rowBySymbol = new Map(
-      rows
-        .map((row) => [normalizeSymbol(row.f12 ?? ''), row] as const)
-        .filter(([symbol]) => symbol.length > 0),
+      rows.map((row) => [normalizeSymbol(row.f12 ?? ''), row] as const).filter(([symbol]) => symbol.length > 0),
     );
 
     const quotes: MarketQuote[] = [];
@@ -228,19 +225,14 @@ async function fetchExchangeQuotesBatch(symbols: string[]): Promise<MarketQuote[
 
   const url = eastMoneyPushUrl('/api/qt/ulist.np/get');
   url.searchParams.set('fltt', '2');
-  url.searchParams.set(
-    'fields',
-    'f2,f3,f9,f12,f14,f23,f43,f44,f45,f46,f47,f48,f57,f58,f60,f133,f169,f170',
-  );
+  url.searchParams.set('fields', ULIST_FIELDS);
   url.searchParams.set('secids', [...secidBySymbol.values()].join(','));
 
   try {
     const payload = await eastMoneyFetchJson<UlistResponse>(url, { referer: EASTMONEY_QUOTE_REFERER });
     const rows = payload.rc === 0 ? (payload.data?.diff ?? []) : [];
     const rowBySymbol = new Map(
-      rows
-        .map((row) => [normalizeSymbol(row.f12 ?? ''), row] as const)
-        .filter(([symbol]) => symbol.length > 0),
+      rows.map((row) => [normalizeSymbol(row.f12 ?? ''), row] as const).filter(([symbol]) => symbol.length > 0),
     );
 
     const quotes: MarketQuote[] = [];
@@ -283,10 +275,7 @@ async function fetchExchangeQuote(instrument: InstrumentInfo): Promise<MarketQuo
 
   const url = eastMoneyPushUrl('/api/qt/ulist.np/get');
   url.searchParams.set('fltt', '2');
-  url.searchParams.set(
-    'fields',
-    'f2,f3,f9,f12,f14,f23,f43,f44,f45,f46,f47,f48,f57,f58,f60,f133,f169,f170',
-  );
+  url.searchParams.set('fields', ULIST_FIELDS);
   url.searchParams.set('secids', secid);
 
   const payload = await eastMoneyFetchJson<UlistResponse>(url, { referer: EASTMONEY_QUOTE_REFERER });
@@ -301,31 +290,37 @@ async function fetchExchangeQuote(instrument: InstrumentInfo): Promise<MarketQuo
 async function fetchExchangeQuoteFallback(instrument: InstrumentInfo, secid: string): Promise<MarketQuote> {
   const url = eastMoneyPushUrl('/api/qt/stock/get');
   url.searchParams.set('secid', secid);
-  url.searchParams.set('fields', 'f43,f44,f45,f46,f47,f48,f57,f58,f60,f169,f170');
+  url.searchParams.set('fltt', '2');
+  url.searchParams.set('fields', 'f43,f44,f45,f46,f47,f48,f50,f57,f58,f60,f86,f116,f117,f162,f167,f168,f169,f170,f171');
 
   const payload = await eastMoneyFetchJson<StockGetResponse>(url, { referer: EASTMONEY_QUOTE_REFERER });
   if (!payload.data) throw new MarketNotFoundError(`行情为空：${instrument.symbol}`);
 
   const row = payload.data;
-  const price = scalePrice(row.f43) ?? asNumber(row.f2);
-  const changePercentRaw = asNumber(row.f170);
-  const changePercent = changePercentRaw !== null ? changePercentRaw / 100 : null;
+  const price = asNumber(row.f43);
+  const changePercent = asNumber(row.f170);
   return enrichEastMoneyQuote(
     {
       symbol: instrument.symbol,
-      name: row.f58 ?? instrument.name,
+      name: typeof row.f58 === 'string' ? row.f58 : instrument.name,
       kind: instrument.kind,
       price,
-      open: scalePrice(row.f46),
-      high: scalePrice(row.f44),
-      low: scalePrice(row.f45),
-      prevClose: scalePrice(row.f60),
-      change: scalePrice(row.f169),
+      open: asNumber(row.f46),
+      high: asNumber(row.f44),
+      low: asNumber(row.f45),
+      prevClose: asNumber(row.f60),
+      change: asNumber(row.f169),
       changePercent,
       volume: asNumber(row.f47),
       amount: asNumber(row.f48),
-      peTtm: null,
-      pb: null,
+      peTtm: asNumber(row.f162),
+      pb: asNumber(row.f167),
+      amplitude: asNumber(row.f171),
+      turnoverRate: asNumber(row.f168),
+      volumeRatio: asNumber(row.f50),
+      totalMarketValue: asNumber(row.f116),
+      circulatingMarketValue: asNumber(row.f117),
+      quotedAt: quoteTimestamp(row.f86),
       dividendYieldTtm: null,
       nav: null,
       navDate: null,
@@ -339,10 +334,10 @@ async function fetchExchangeQuoteFallback(instrument: InstrumentInfo, secid: str
 }
 
 function mapExchangeQuote(instrument: InstrumentInfo, row: UlistRow): MarketQuote {
-  const price = asNumber(row.f2) ?? scalePrice(row.f43);
-  const changePercent = asNumber(row.f3) ?? (asNumber(row.f170) !== null ? asNumber(row.f170)! / 100 : null);
-  let prevClose = scalePrice(row.f60);
-  let change = scalePrice(row.f169);
+  const price = asNumber(row.f2);
+  const changePercent = asNumber(row.f3);
+  let prevClose = asNumber(row.f18);
+  let change = asNumber(row.f4);
 
   if (price !== null && changePercent !== null && !isPlausiblePrevClose(prevClose, price)) {
     const derived = deriveDayMoveFromPercent(price, changePercent);
@@ -356,16 +351,22 @@ function mapExchangeQuote(instrument: InstrumentInfo, row: UlistRow): MarketQuot
       name: row.f14 ?? instrument.name,
       kind: instrument.kind,
       price,
-      open: scalePrice(row.f46),
-      high: scalePrice(row.f44),
-      low: scalePrice(row.f45),
+      open: asNumber(row.f17),
+      high: asNumber(row.f15),
+      low: asNumber(row.f16),
       prevClose,
       change,
       changePercent,
-      volume: asNumber(row.f47),
-      amount: asNumber(row.f48),
+      volume: asNumber(row.f5),
+      amount: asNumber(row.f6),
       peTtm: asNumber(row.f9),
       pb: asNumber(row.f23),
+      amplitude: asNumber(row.f7),
+      turnoverRate: asNumber(row.f8),
+      volumeRatio: asNumber(row.f10),
+      totalMarketValue: asNumber(row.f20),
+      circulatingMarketValue: asNumber(row.f21),
+      quotedAt: quoteTimestamp(row.f124),
       dividendYieldTtm: asNumber(row.f133),
       nav: null,
       navDate: null,
@@ -376,6 +377,11 @@ function mapExchangeQuote(instrument: InstrumentInfo, row: UlistRow): MarketQuot
     },
     instrument.venue,
   );
+}
+
+function quoteTimestamp(value: unknown): string | undefined {
+  const timestamp = asNumber(value);
+  return timestamp !== null && timestamp > 0 && timestamp < 10_000_000_000 ? new Date(timestamp * 1000).toISOString() : undefined;
 }
 
 async function fetchOtcFundQuote(instrument: InstrumentInfo): Promise<MarketQuote> {

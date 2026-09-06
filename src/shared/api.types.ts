@@ -3,6 +3,8 @@ import type {
   CompanyAssistantAskInput,
   CompanyAssistantResult,
 } from './ai/company-assistant';
+import type { FundProfileSummary } from './market/fund-profile';
+import type { IntradayResult } from './market/types';
 import type {
   ConfirmFundSipOccurrenceInput,
   ConfirmFundSipOccurrenceResult,
@@ -381,6 +383,7 @@ export interface MarketSnapshotView {
   instrument: InstrumentInfo;
   quote: MarketQuote;
   upcomingDividends: DividendEvent[];
+  fundProfile?: FundProfileSummary | null;
 }
 
 export type {
@@ -527,6 +530,7 @@ export interface DesktopApi {
     getQuote: (symbol: string) => Promise<MarketQuote>;
     getQuotes: (symbols: string[]) => Promise<MarketQuote[]>;
     getSnapshot: (symbol: string) => Promise<MarketSnapshotView>;
+    getIntraday: (symbol: string, date?: string) => Promise<IntradayResult>;
     listDividends: (symbol: string, page?: number, pageSize?: number) => Promise<DividendListResult>;
     listNews: (symbol: string, pageSize?: number) => Promise<MarketNewsItem[]>;
     listKlines: (

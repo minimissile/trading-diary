@@ -1,27 +1,32 @@
-import { useState } from 'react';
+import { useChartSourceState } from '../../hooks/useChartSourceState';
 import { Alert, Empty, Input, Select, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { Link } from 'react-router';
+import { ChartLink } from '../../components/chart/ChartLink';
 import { QUANT_DIRECTION_LABELS, QUANT_RULES } from '../../../shared/quant-research/catalog';
 import type { QuantRun, QuantSignal } from '../../../shared/quant-research/types';
-import { buildPositionChartPath } from '../../router/paths';
 
 export function QuantSignals({ run }: { run: QuantRun }): React.JSX.Element {
-  const [search, setSearch] = useState('');
-  const [rule, setRule] = useState('all');
+  const [search, setSearch] = useChartSourceState(`quant:${run.id}:search`, '');
+  const [rule, setRule] = useChartSourceState(`quant:${run.id}:rule`, 'all');
   const query = search.trim().toLowerCase();
   const signals = run.signals.filter(
     (item) => (rule === 'all' || item.ruleId === rule) && (!query || `${item.symbol} ${item.name}`.toLowerCase().includes(query)),
   );
+  const [dateOrder, setDateOrder] = useChartSourceState<'ascend' | 'descend' | null>(`quant:${run.id}:sort`, null);
+  const chartSignals = dateOrder
+    ? [...signals].sort((a, b) => a.date.localeCompare(b.date) * (dateOrder === 'ascend' ? 1 : -1))
+    : signals;
   const columns: ColumnsType<QuantSignal> = [
-    { title: '信号日期', dataIndex: 'date', width: 112, sorter: (a, b) => a.date.localeCompare(b.date) },
+    { title: '信号日期', dataIndex: 'date', width: 112, sorter: (a, b) => a.date.localeCompare(b.date), sortOrder: dateOrder },
     {
       title: '标的',
       key: 'symbol',
       width: 150,
       render: (_, item) => (
         <span className="quant-research-stock">
-          <Link to={buildPositionChartPath(item.symbol)}>{item.name}</Link>
+          <ChartLink symbol={item.symbol} items={chartSignals} title="量化信号">
+            {item.name}
+          </ChartLink>
           <small>{item.symbol}</small>
         </span>
       ),
@@ -98,6 +103,7 @@ export function QuantSignals({ run }: { run: QuantRun }): React.JSX.Element {
       <Table
         rowKey="id"
         dataSource={signals}
+        onChange={(_, __, sorter) => setDateOrder((Array.isArray(sorter) ? sorter[0] : sorter)?.order ?? null)}
         columns={columns}
         size="small"
         pagination={{ pageSize: 20, showSizeChanger: false }}

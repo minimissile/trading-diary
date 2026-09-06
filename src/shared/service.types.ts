@@ -1,4 +1,5 @@
 import type { WatchlistQuoteSnapshot } from './market/quote-stream';
+import type { IntradayResult } from './market/types';
 import type {
   PortfolioLedgerEntry,
   PortfolioPnlCalendarSyncResult,
@@ -278,6 +279,10 @@ export interface ServiceContract
   'market.listKlines': {
     params: { symbol: string; period?: KLinePeriod; adjust?: KLineAdjust; limit?: number; beforeTimestamp?: number };
     result: KLineListResult;
+  };
+  'market.getIntraday': {
+    params: { symbol: string; date?: string };
+    result: IntradayResult;
   };
   'watchlist.listPools': {
     params: Record<string, never>;

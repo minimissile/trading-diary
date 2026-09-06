@@ -146,6 +146,7 @@ function CompanyAssistantDrawer({ open, onClose }: CompanyAssistantDrawerProps):
       className="company-assistant-drawer"
       open={open}
       width="min(540px, 100vw)"
+      rootStyle={{ top: 'var(--window-titlebar-height, 0px)' }}
       mask={false}
       onClose={() => {
         cancelRequest();

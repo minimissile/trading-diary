@@ -4,7 +4,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM"],
     "types": ["node", "electron", "vite/client"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -25,6 +25,13 @@
     "src/shared/**/*.ts",
     "src/shared/**/*.d.ts",
     "tests/**/*.ts",
-    "src/renderer/lib/animated-value-cache.ts"
+    "src/renderer/lib/animated-value-cache.ts",
+    "src/renderer/lib/chart/chart-data.ts",
+    "src/renderer/lib/chart/chart-session.ts",
+    "src/renderer/lib/chart/chart-indicators.ts",
+    "src/renderer/lib/chart/period-map.ts",
+    "src/renderer/lib/chart/apply-trade-markers.ts",
+    "src/renderer/lib/chart/apply-chart-events.ts",
+    "src/renderer/global.d.ts"
   ]
 }

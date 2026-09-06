@@ -1,4 +1,4 @@
-/* Native window buttons remain above this draggable, background-aware strip. */
+/* Native window buttons remain above this draggable graphite strip. */
 :root {
   --window-titlebar-height: 36px;
 }
@@ -16,9 +16,9 @@
   justify-content: center;
   height: var(--window-titlebar-height);
   padding-inline: 140px;
-  color: var(--yingji-muted);
-  background: rgb(12 24 49 / 78%);
-  backdrop-filter: blur(24px) saturate(125%);
+  color: var(--ui-secondary-text);
+  background: #13222c;
+  border-bottom: 1px solid var(--ui-line);
   font-size: 12px;
   font-weight: 500;
   user-select: none;

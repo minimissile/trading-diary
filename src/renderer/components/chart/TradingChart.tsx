@@ -1,224 +1,186 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { dispose, init, type Chart } from 'klinecharts';
 import type { ChartTradeMarker } from '../../../shared/chart/trade-markers';
-import type { InstrumentKind, KLineAdjust, KLinePeriod } from '../../../shared/market/types';
+import type { KLineListResult } from '../../../shared/market/types';
 import { applyTradeMarkersToChart } from '../../lib/chart/apply-trade-markers';
 import { buildTradingChartStyles, pricePrecisionForKind } from '../../lib/chart/trading-chart-theme';
 import { toChartPeriod } from '../../lib/chart/period-map';
+import { applyChartIndicators } from '../../lib/chart/chart-indicators';
+import { CHART_BAR_LIMIT } from '../../lib/chart/chart-data';
+import type { ChartEvent } from '../../../shared/chart/chart-events';
+import { applyEventsToChart, type ChartEventHover } from '../../lib/chart/apply-chart-events';
 
 export interface TradingChartProps {
-  symbol: string;
-  name?: string;
-  kind?: InstrumentKind;
-  period: KLinePeriod;
-  adjust: KLineAdjust;
-  mainIndicators?: string[];
-  subIndicators?: string[];
-  tradeMarkers?: ChartTradeMarker[];
-  showTradeMarkers?: boolean;
-  onLoadError?: (message: string) => void;
-}
-
-interface ChartLoadContext {
-  symbol: string;
-  name?: string;
-  kind: InstrumentKind;
-  period: KLinePeriod;
-  adjust: KLineAdjust;
+  data?: KLineListResult;
   mainIndicators: string[];
   subIndicators: string[];
+  paneHeights: Record<string, number>;
+  tradeMarkers: ChartTradeMarker[];
+  showTradeMarkers: boolean;
+  events?: ChartEvent[];
+  showEvents?: boolean;
+  onPaneHeightsChange: (heights: Record<string, number>) => void;
+  onLoadError?: (message: string) => void;
+  onDayClick?: (timestamp: number) => void;
 }
 
-const CHART_LAYOUT = {
-  pane: {
-    height: 72,
-    minHeight: 36,
-  },
-} as const;
+const CHART_LAYOUT = { pane: { height: 72, minHeight: 36 } } as const;
 
-const CHART_BAR_LIMIT = 240;
-
-function applyIndicators(chart: Chart, mainIndicators: string[], subIndicators: string[]): void {
-  chart.removeIndicator();
-  for (const indicator of mainIndicators) {
-    chart.createIndicator(indicator, true);
-  }
-  for (const indicator of subIndicators) {
-    chart.createIndicator(indicator, false);
-  }
-}
-
-function scheduleChartResize(chart: Chart): void {
-  requestAnimationFrame(() => {
-    chart.resize();
-    requestAnimationFrame(() => chart.resize());
-  });
-}
-
-function ensureContainerHeight(container: HTMLElement): void {
-  if (container.clientHeight >= 120) return;
-  container.style.height = '480px';
-}
-
-function syncSymbolAndPeriod(chart: Chart, ctx: ChartLoadContext): void {
-  chart.setStyles(buildTradingChartStyles(ctx.kind));
-  chart.setSymbol({
-    ticker: ctx.name ? `${ctx.name} (${ctx.symbol})` : ctx.symbol,
-    pricePrecision: pricePrecisionForKind(ctx.kind),
-    volumePrecision: 0,
-  });
-  chart.setPeriod(toChartPeriod(ctx.kind === 'otc_fund' ? '1d' : ctx.period));
-}
-
-/**
- * 交易 K 线图组件，封装 klinecharts 生命周期与主题配置。
- */
-export function TradingChart({
-  symbol,
-  name,
-  kind = 'stock',
-  period,
-  adjust,
-  mainIndicators = ['MA'],
-  subIndicators = ['VOL', 'MACD'],
-  tradeMarkers = [],
-  showTradeMarkers = true,
-  onLoadError,
-}: TradingChartProps): React.JSX.Element {
+/** Keep one canvas alive and swap only when the next symbol's bars are ready. */
+export function TradingChart(props: TradingChartProps): React.JSX.Element {
+  const { data, mainIndicators, subIndicators, tradeMarkers, showTradeMarkers, events, showEvents } = props;
+  const [hoveredEvent, setHoveredEvent] = useState<ChartEventHover | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<Chart | null>(null);
-  const requestIdRef = useRef(0);
-  const mountedRef = useRef(false);
-  const loadContextRef = useRef<ChartLoadContext>({
-    symbol,
-    name,
-    kind,
-    period,
-    adjust,
-    mainIndicators,
-    subIndicators,
-  });
-  const tradeMarkersRef = useRef(tradeMarkers);
-  const showTradeMarkersRef = useRef(showTradeMarkers);
-  const onLoadErrorRef = useRef(onLoadError);
+  const generationRef = useRef(0);
+  const propsRef = useRef(props);
 
   useLayoutEffect(() => {
-    loadContextRef.current = {
-      symbol,
-      name,
-      kind,
-      period,
-      adjust,
-      mainIndicators,
-      subIndicators,
-    };
-    tradeMarkersRef.current = tradeMarkers;
-    showTradeMarkersRef.current = showTradeMarkers;
-    onLoadErrorRef.current = onLoadError;
-  }, [symbol, name, kind, period, adjust, mainIndicators, subIndicators, tradeMarkers, showTradeMarkers, onLoadError]);
+    propsRef.current = props;
+  });
 
   const refreshTradeMarkers = useCallback((chart: Chart): void => {
-    if (chart.getDataList().length === 0) return;
-    applyTradeMarkersToChart(chart, tradeMarkersRef.current, { visible: showTradeMarkersRef.current });
+    const current = propsRef.current;
+    applyTradeMarkersToChart(chart, current.tradeMarkers, { visible: current.showTradeMarkers });
+    applyEventsToChart(chart, current.events ?? [], {
+      visible: current.showEvents !== false,
+      period: current.data?.period ?? '1d',
+      onHover: setHoveredEvent,
+    });
   }, []);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
-    mountedRef.current = true;
-    ensureContainerHeight(container);
-
     const chart = init(container, {
-      styles: buildTradingChartStyles(loadContextRef.current.kind),
+      styles: buildTradingChartStyles(propsRef.current.data?.kind),
       layout: CHART_LAYOUT,
     });
     if (!chart) return;
-
     chartRef.current = chart;
-
-    syncSymbolAndPeriod(chart, loadContextRef.current);
 
     chart.setDataLoader({
       getBars: ({ type, timestamp, callback }) => {
-        if (type === 'backward') {
+        const current = propsRef.current.data;
+        if (!current || type === 'backward') {
           callback([], false);
           return;
         }
-
-        const currentRequestId = ++requestIdRef.current;
-        const ctx = loadContextRef.current;
-        const beforeTimestamp = type === 'forward' && timestamp ? timestamp : undefined;
-
+        if (type === 'init') {
+          // Initial bars are already cached: no empty frame or second IPC request.
+          callback(current.bars, { forward: current.hasMoreHistory, backward: false });
+          return;
+        }
+        const generation = generationRef.current;
         void window.desktop.market
-          .listKlines(ctx.symbol, ctx.kind === 'otc_fund' ? '1d' : ctx.period, ctx.adjust, CHART_BAR_LIMIT, beforeTimestamp)
+          .listKlines(current.symbol, current.period, current.adjust, CHART_BAR_LIMIT, timestamp ?? undefined)
           .then(
             (result) => {
-              if (!mountedRef.current || currentRequestId !== requestIdRef.current) return;
-
+              if (chartRef.current !== chart || generation !== generationRef.current) return;
               callback(result.bars, { forward: result.hasMoreHistory, backward: false });
-              requestAnimationFrame(() => {
-                if (!mountedRef.current || chartRef.current !== chart) return;
-                if (type === 'init') {
-                  applyIndicators(chart, ctx.mainIndicators, ctx.subIndicators);
-                }
-                refreshTradeMarkers(chart);
-                scheduleChartResize(chart);
-              });
+              refreshTradeMarkers(chart);
             },
             (reason) => {
-              if (!mountedRef.current || currentRequestId !== requestIdRef.current) return;
-
+              if (chartRef.current !== chart || generation !== generationRef.current) return;
               callback([], false);
-              if (type === 'init') {
-                const message = reason instanceof Error ? reason.message : 'K 线加载失败';
-                onLoadErrorRef.current?.(message);
-              }
+              propsRef.current.onLoadError?.(reason instanceof Error ? reason.message : '历史 K 线加载失败');
             },
           );
       },
     });
 
-    const resizeObserver = new ResizeObserver(() => {
-      ensureContainerHeight(container);
-      chart.resize();
-    });
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let pendingHeights: Record<string, number> | undefined;
+    const saveHeights = (): void => {
+      if (!pendingHeights) return;
+      propsRef.current.onPaneHeightsChange(pendingHeights);
+      pendingHeights = undefined;
+    };
+    const onPaneDrag = (): void => {
+      const panes = chart.getPaneOptions();
+      if (!Array.isArray(panes)) return;
+      // A separator changes BOTH adjacent panes; remember every indicator pane.
+      pendingHeights = Object.fromEntries(
+        panes.filter((pane) => pane.id.startsWith('chart_indicator_')).map((pane) => [pane.id, Math.round(pane.height)]),
+      );
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveHeights, 120);
+    };
+    chart.subscribeAction('onPaneDrag', onPaneDrag);
+    const onCandleClick = (event: unknown): void => {
+      const current = propsRef.current;
+      const timestamp = (event as { data?: { current?: { timestamp?: number } } } | null)?.data?.current?.timestamp;
+      if (current.data?.period === '1d' && current.data.kind !== 'otc_fund' && typeof timestamp === 'number') {
+        current.onDayClick?.(timestamp);
+      }
+    };
+    chart.subscribeAction('onCandleBarClick', onCandleClick);
+    const resizeObserver = new ResizeObserver(() => chart.resize());
     resizeObserver.observe(container);
-    scheduleChartResize(chart);
 
     return () => {
-      mountedRef.current = false;
-      requestIdRef.current += 1;
+      clearTimeout(saveTimer);
+      saveHeights();
+      generationRef.current += 1;
+      chart.unsubscribeAction('onPaneDrag', onPaneDrag);
+      chart.unsubscribeAction('onCandleBarClick', onCandleClick);
       resizeObserver.disconnect();
       dispose(container);
       chartRef.current = null;
     };
   }, [refreshTradeMarkers]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const chart = chartRef.current;
-    const container = containerRef.current;
-    if (!chart || !container) return;
+    if (!chart || !data) return;
+    generationRef.current += 1;
+    chart.setStyles(buildTradingChartStyles(data.kind));
+    chart.setSymbol({
+      ticker: data.name ? `${data.name} (${data.symbol})` : data.symbol,
+      pricePrecision: pricePrecisionForKind(data.kind),
+      volumePrecision: 0,
+    });
+    chart.setPeriod(toChartPeriod(data.period));
+    refreshTradeMarkers(chart);
+    chart.resize();
+  }, [data, refreshTradeMarkers]);
 
-    requestIdRef.current += 1;
-    ensureContainerHeight(container);
-    syncSymbolAndPeriod(chart, loadContextRef.current);
-    scheduleChartResize(chart);
-  }, [symbol, kind, period, adjust]);
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || chart.getDataList().length === 0) return;
-
-    applyIndicators(chart, mainIndicators, subIndicators);
-    scheduleChartResize(chart);
-  }, [mainIndicators, subIndicators, symbol, period, adjust]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    refreshTradeMarkers(chart);
-  }, [tradeMarkers, showTradeMarkers, refreshTradeMarkers]);
+    applyChartIndicators(chart, mainIndicators, subIndicators, propsRef.current.paneHeights);
+    chart.resize();
+  }, [mainIndicators, subIndicators]);
 
-  return <div className="trading-chart-host" ref={containerRef} />;
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    if (chart) refreshTradeMarkers(chart);
+  }, [tradeMarkers, showTradeMarkers, events, showEvents, refreshTradeMarkers]);
+
+  return (
+    <div className="trading-chart-frame" onMouseLeave={() => setHoveredEvent(null)}>
+      <div className="trading-chart-host" ref={containerRef} />
+      {hoveredEvent ? (
+        <div
+          className="chart-event-tooltip"
+          role="tooltip"
+          style={{
+            left: `clamp(8px, ${hoveredEvent.x + 12}px, calc(100% - 360px))`,
+            bottom: `max(8px, calc(100% - ${hoveredEvent.y}px + 16px))`,
+          }}
+        >
+          {hoveredEvent.events.map((event) => (
+            <div key={event.id}>
+              <strong>
+                {event.date} · {event.title}
+              </strong>
+              {event.details.map((detail, index) => (
+                <p key={index}>{detail}</p>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }

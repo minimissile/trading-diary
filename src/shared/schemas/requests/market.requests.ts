@@ -56,6 +56,11 @@ export const marketServiceRequests = [
   }),
   z.object({
     id: z.uuid(),
+    method: z.literal('market.getIntraday'),
+    params: z.object({ symbol: symbolSchema, date: z.iso.date().optional() }).strict(),
+  }),
+  z.object({
+    id: z.uuid(),
     method: z.literal('market.listKlines'),
     params: z
       .object({

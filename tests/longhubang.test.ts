@@ -99,6 +99,43 @@ describe('龙虎榜口径和请求校验', () => {
 });
 
 describe('龙虎榜完整范围查询和缓存', () => {
+  it('图表清单跨分页去重，沿用事件排序，合并同日原因并排除不支持标的', async () => {
+    const { service, provider } = setup([
+      event(1, { reason: '涨幅偏离', netCents: 100 }),
+      event(2, { reason: '换手率', netCents: 120 }),
+      event(3, { date: '2024-01-08', reason: '振幅', netCents: 20 }),
+      event(4, { symbol: '600077', exchange: 'SH', netCents: 80 }),
+      event(5, { symbol: '920001', exchange: 'BJ', netCents: 90 }),
+      event(6, { symbol: '113000', exchange: 'SH', securityType: 'bond', netCents: 10 }),
+      event(7, { symbol: '002001', netCents: -1 }),
+    ]);
+    const input = {
+      ...request,
+      endDate: '2024-01-08',
+      securityType: 'all' as const,
+      minNetCents: 0,
+      sort: 'net' as const,
+      pageSize: 1,
+    };
+    const first = await service.query(input);
+    const second = await service.query({ ...input, page: 2 });
+    expect(first.items).toHaveLength(1);
+    expect(first.chartStocks.map((stock) => stock.symbol)).toEqual(['000892', '600077']);
+    expect(second.chartStocks).toEqual(first.chartStocks);
+    expect(first.chartStocks[0]?.events).toEqual([
+      { date, reasons: ['单日榜 · 换手率', '单日榜 · 涨幅偏离'] },
+      { date: '2024-01-08', reasons: ['单日榜 · 振幅'] },
+    ]);
+    expect(first.chartExcludedCount).toBe(2);
+    expect(provider.list).toHaveBeenCalledTimes(1);
+    const counted = await service.query({ ...input, minAppearances: 2 });
+    expect(counted.chartStocks.map((stock) => stock.symbol)).toEqual(['000892']);
+    expect(counted.chartExcludedCount).toBe(0);
+    const summaries = await service.query({ ...input, view: 'stocks', sort: 'date', order: 'asc' });
+    expect(summaries.chartStocks.map((stock) => stock.symbol)).toEqual(['600077', '000892']);
+    expect((await service.query({ ...input, minNetCents: 1000 })).chartStocks).toEqual([]);
+  });
+
   it('先过滤再分页，统计去重股票，不累加不同原因金额', async () => {
     const { service, provider } = setup();
     const first = await service.query({ ...request, minNetCents: 0, pageSize: 1, sort: 'net' });

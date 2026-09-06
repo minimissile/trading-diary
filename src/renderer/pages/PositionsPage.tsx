@@ -13,7 +13,7 @@ import {
   PictureOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { InstrumentKind } from '../../shared/market/types';
 import type { PortfolioPositionView } from '../../shared/portfolio/types';
 import { ALL_ACCOUNTS_ID } from '../../shared/accounts/constants';
@@ -33,7 +33,9 @@ import {
 import { usePortfolioDashboard } from '../hooks/usePortfolioDashboard';
 import { confirmDanger } from '../lib/confirm-dialog';
 import { deletePortfolioPosition } from '../lib/portfolio-actions';
-import { buildPositionChartPath, routePaths } from '../router/paths';
+import { routePaths } from '../router/paths';
+import { ChartLink } from '../components/chart/ChartLink';
+import { useChartSourceState } from '../hooks/useChartSourceState';
 
 type AssetCategory = 'all' | 'fund' | 'stock';
 type StockSubKind = 'all' | 'stock' | 'listed_fund';
@@ -144,18 +146,20 @@ function statsCacheSuffix(category: AssetCategory, stockSubKind: StockSubKind): 
  */
 export function PositionsPage(): React.JSX.Element {
   const { message, modal } = App.useApp();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const year = new Date().getFullYear();
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [aiImportOpen, setAiImportOpen] = useState(false);
-  const [accountId, setAccountId] = useState<string>(ALL_ACCOUNTS_ID);
-  const [assetCategory, setAssetCategory] = useState<AssetCategory>('all');
-  const [stockSubKind, setStockSubKind] = useState<StockSubKind>('all');
+  const [accountId, setAccountId] = useChartSourceState<string>('positions:account', ALL_ACCOUNTS_ID);
+  const [assetCategory, setAssetCategory] = useChartSourceState<AssetCategory>('positions:category', 'all');
+  const [stockSubKind, setStockSubKind] = useChartSourceState<StockSubKind>('positions:kind', 'all');
   const [editingPosition, setEditingPosition] = useState<PortfolioPositionView | null>(null);
   const [sellingPosition, setSellingPosition] = useState<PortfolioPositionView | null>(null);
   const [deletingSymbol, setDeletingSymbol] = useState<string | null>(null);
-  const [symbolQuery, setSymbolQuery] = useState(() => searchParams.get('symbol') ?? '');
+  const [symbolQuery, setSymbolQuery] = useChartSourceState(
+    `positions:search:${searchParams.toString()}`,
+    () => searchParams.get('symbol') ?? '',
+  );
 
   const { summary, positions, isLoading, isFetching, refetch, invalidate } = usePortfolioDashboard(accountId, year);
 
@@ -179,6 +183,20 @@ export function PositionsPage(): React.JSX.Element {
   const filteredPositions = useMemo(
     () => tabFilteredPositions.filter((row) => matchesSymbolQuery(row, symbolQuery)),
     [symbolQuery, tabFilteredPositions],
+  );
+
+  const [chartSort, setChartSort] = useChartSourceState<{
+    field: 'unrealizedPnl' | 'unrealizedReturnPercent';
+    order: 'ascend' | 'descend';
+  } | null>('positions:sort', null);
+  const chartPositions = useMemo(
+    () =>
+      chartSort
+        ? [...filteredPositions].sort(
+            (a, b) => compareNullableNumber(a[chartSort.field], b[chartSort.field]) * (chartSort.order === 'ascend' ? 1 : -1),
+          )
+        : filteredPositions,
+    [filteredPositions, chartSort],
   );
 
   const filteredStats = useMemo(() => aggregatePortfolioStats(tabFilteredPositions), [tabFilteredPositions]);
@@ -209,14 +227,10 @@ export function PositionsPage(): React.JSX.Element {
         fixed: 'left',
         width: 260,
         render: (_, row) => (
-          <button
-            className="watchlist-symbol-button"
-            type="button"
-            onClick={() => void navigate(buildPositionChartPath(row.symbol))}
-          >
+          <ChartLink className="watchlist-symbol-button" symbol={row.symbol} items={chartPositions} title="持仓中心">
             <strong>{row.name}</strong>
             <small>{row.symbol}</small>
-          </button>
+          </ChartLink>
         ),
       },
       {
@@ -296,6 +310,7 @@ export function PositionsPage(): React.JSX.Element {
         width: 116,
         align: 'right',
         sorter: (a, b) => compareNullableNumber(a.unrealizedPnl, b.unrealizedPnl),
+        sortOrder: chartSort?.field === 'unrealizedPnl' ? chartSort.order : null,
         sortDirections: ['descend', 'ascend'],
         render: (_, row) =>
           row.unrealizedPnl === null ? (
@@ -314,6 +329,7 @@ export function PositionsPage(): React.JSX.Element {
         width: 96,
         align: 'right',
         sorter: (a, b) => compareNullableNumber(a.unrealizedReturnPercent, b.unrealizedReturnPercent),
+        sortOrder: chartSort?.field === 'unrealizedReturnPercent' ? chartSort.order : null,
         sortDirections: ['descend', 'ascend'],
         render: (_, row) =>
           row.unrealizedReturnPercent === null ? '—' : <ValueDisplay kind="percent" value={row.unrealizedReturnPercent} />,
@@ -371,7 +387,7 @@ export function PositionsPage(): React.JSX.Element {
         ),
       },
     ],
-    [accountId, deletePosition, deletingSymbol, modal, navigate],
+    [accountId, chartPositions, chartSort, deletePosition, deletingSymbol, modal],
   );
 
   const unrealizedPnl = filteredStats.unrealizedPnl;
@@ -542,6 +558,20 @@ export function PositionsPage(): React.JSX.Element {
                 className="watchlist-table"
                 columns={positionColumns}
                 dataSource={filteredPositions}
+                onChange={(_, __, sorter) => {
+                  const sort = Array.isArray(sorter) ? sorter[0] : sorter;
+                  const field =
+                    sort?.columnKey === 'pnl'
+                      ? 'unrealizedPnl'
+                      : sort?.columnKey === 'returnRate'
+                        ? 'unrealizedReturnPercent'
+                        : null;
+                  setChartSort(
+                    sort?.order && (field === 'unrealizedPnl' || field === 'unrealizedReturnPercent')
+                      ? { field, order: sort.order }
+                      : null,
+                  );
+                }}
                 pagination={false}
                 rowKey="symbol"
                 size="small"

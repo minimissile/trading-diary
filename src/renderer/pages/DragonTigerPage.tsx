@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router';
 import dayjs from 'dayjs';
 import { Alert, App, Button, DatePicker, Empty, Input, InputNumber, Select, Space, Table, Tag, Segmented } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { LineChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import type {
   LhbEvent,
   LhbExchange,
@@ -19,6 +20,9 @@ import { DragonTigerDetailDrawer } from '../components/longhubang/DragonTigerDet
 import { LhbMoney, LhbNumber } from '../components/longhubang/LonghubangValues';
 import { LHB_NUMERIC_FILTERS, lhbRangeKeys, type LhbNumericField } from '../../shared/longhubang/filters';
 import { lhbCalendarRange, shiftLhbCalendar, type LhbCalendarPeriod } from '../../shared/longhubang/calendar';
+import { useChartSourceState } from '../hooks/useChartSourceState';
+import { createChartSession, type ChartStock } from '../lib/chart/chart-session';
+import { buildChartWorkspacePath } from '../router/paths';
 import '../styles/longhubang.css';
 
 const sortOptions: Array<{ value: LhbSort; label: string }> = [
@@ -81,11 +85,13 @@ function RangeFields({
 export function DragonTigerPage(): React.JSX.Element {
   const { message } = App.useApp();
   const client = useQueryClient();
-  const [calendarPeriod, setCalendarPeriod] = useState<LhbCalendarPeriod | 'custom'>('day');
-  const [calendarAnchor, setCalendarAnchor] = useState<string | null>(null);
-  const [extraColumns, setExtraColumns] = useState<LhbNumericField[]>([]);
-  const [draft, setDraft] = useState<Draft>({});
-  const [submitted, setSubmitted] = useState<LhbQueryInput | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [calendarPeriod, setCalendarPeriod] = useChartSourceState<LhbCalendarPeriod | 'custom'>('lhb:period', 'day');
+  const [calendarAnchor, setCalendarAnchor] = useChartSourceState<string | null>('lhb:anchor', null);
+  const [extraColumns, setExtraColumns] = useChartSourceState<LhbNumericField[]>('lhb:columns', []);
+  const [draft, setDraft] = useChartSourceState<Draft>('lhb:draft', {});
+  const [submitted, setSubmitted] = useChartSourceState<LhbQueryInput | null>('lhb:submitted', null);
   const [selected, setSelected] = useState<LhbEvent | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
   const [latestLoading, setLatestLoading] = useState(false);
@@ -112,6 +118,8 @@ export function DragonTigerPage(): React.JSX.Element {
         : null),
     [submitted, latestDate],
   );
+  // Freeze the initial latest-day query too, so returning tomorrow restores the same source range.
+  if (input && !submitted) setSubmitted(input);
   const result = useQuery({
     queryKey: ['longhubang', 'query', input],
     enabled: input !== null,
@@ -124,6 +132,45 @@ export function DragonTigerPage(): React.JSX.Element {
     staleTime: 0,
     retry: false,
   });
+  const chartItems = useMemo<ChartStock[]>(
+    () =>
+      (result.data?.chartStocks ?? []).map((stock) => ({
+        symbol: stock.symbol,
+        name: stock.name,
+        kind: 'stock',
+        events: stock.events.map((event) => ({
+          id: `lhb:${stock.exchange}:${stock.symbol}:${event.date}`,
+          date: event.date,
+          label: '榜',
+          title: '龙虎榜上榜',
+          details: event.reasons,
+        })),
+      })),
+    [result.data?.chartStocks],
+  );
+  const chartSymbols = useMemo(() => new Set(chartItems.map((item) => item.symbol)), [chartItems]);
+  const chartReady = result.isSuccess && !result.isFetching && !result.isPlaceholderData && chartItems.length > 0;
+  const openChart = (selectedSymbol = chartItems[0]?.symbol): void => {
+    if (!chartReady || !input || !selectedSymbol || !chartSymbols.has(selectedSymbol)) return;
+    const dateRange = input.startDate === input.endDate ? input.startDate : `${input.startDate} 至 ${input.endDate}`;
+    const session = createChartSession({
+      title: `龙虎榜 · ${dateRange}`,
+      returnTo: `${location.pathname}${location.search}`,
+      items: chartItems,
+      selectedSymbol,
+    });
+    if (session) void navigate(buildChartWorkspacePath(session.id, session.selectedSymbol));
+  };
+  const chartAction = (event: LhbEvent): React.JSX.Element => (
+    <Button
+      size="small"
+      disabled={!chartReady || !chartSymbols.has(event.symbol)}
+      title={chartSymbols.has(event.symbol) ? '打开全部筛选股票，并选中当前股票' : '当前图表暂不支持此标的'}
+      onClick={() => openChart(event.symbol)}
+    >
+      图表
+    </Button>
+  );
   const startDate = draft.startDate ?? latestDate ?? '';
   const endDate = draft.endDate ?? latestDate ?? '';
   const patch = (value: Draft) => setDraft((current) => ({ ...current, ...value }));
@@ -281,12 +328,15 @@ export function DragonTigerPage(): React.JSX.Element {
     {
       title: '操作',
       key: 'actions',
-      width: 80,
+      width: 150,
       fixed: 'right',
       render: (_, event) => (
-        <Button size="small" onClick={() => setSelected(event)}>
-          席位
-        </Button>
+        <Space>
+          {chartAction(event)}
+          <Button size="small" onClick={() => setSelected(event)}>
+            席位
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -352,10 +402,11 @@ export function DragonTigerPage(): React.JSX.Element {
     {
       title: '操作',
       key: 'action',
-      width: 160,
+      width: 225,
       fixed: 'right',
       render: (_, row) => (
         <Space>
+          {chartAction(row.latestEvent)}
           <Button
             size="small"
             onClick={() => {
@@ -735,6 +786,15 @@ export function DragonTigerPage(): React.JSX.Element {
             <p>{input ? `${input.startDate} 至 ${input.endDate}` : '等待选择查询日期'}</p>
           </div>
           <div className="lhb-result-counts">
+            <Button
+              type="primary"
+              icon={<LineChartOutlined />}
+              disabled={!chartReady}
+              onClick={() => openChart()}
+              title="按当前筛选和排序浏览全部分页的股票"
+            >
+              图表浏览（{chartItems.length} 只）
+            </Button>
             <span>
               <strong>{result.data?.total ?? '—'}</strong> {stocksView ? '个标的' : '条记录'}
             </span>
@@ -788,6 +848,13 @@ export function DragonTigerPage(): React.JSX.Element {
           />
         ) : null}
         {result.data?.warning ? <Alert type="warning" showIcon title={result.data.warning} /> : null}
+        {result.data?.chartExcludedCount ? (
+          <Alert
+            type="info"
+            showIcon
+            title={`图表列表已跳过 ${result.data.chartExcludedCount} 个暂不支持的标的（如可转债、北交所股票）`}
+          />
+        ) : null}
         <div className="lhb-column-controls">
           <span>补充显示</span>
           <Select<LhbNumericField[]>
@@ -815,7 +882,7 @@ export function DragonTigerPage(): React.JSX.Element {
             dataSource={result.data?.stocks ?? []}
             size="small"
             loading={result.isFetching || status.isPending}
-            scroll={{ x: 1285 + extraColumns.length * 150 }}
+            scroll={{ x: 1350 + extraColumns.length * 150 }}
             pagination={pagination}
             locale={{ emptyText: empty }}
           />
@@ -826,7 +893,7 @@ export function DragonTigerPage(): React.JSX.Element {
             dataSource={result.data?.items ?? []}
             size="small"
             loading={result.isFetching || status.isPending}
-            scroll={{ x: 1260 + extraColumns.length * 140 }}
+            scroll={{ x: 1330 + extraColumns.length * 140 }}
             pagination={pagination}
             locale={{ emptyText: empty }}
           />

@@ -315,6 +315,8 @@ export class AppService {
         );
       case 'market.listNews':
         return marketService.listNews(request.params.symbol, request.params.pageSize);
+      case 'market.getIntraday':
+        return marketService.getIntraday(request.params.symbol, request.params.date);
       case 'market.listKlines':
         return marketService.listKlines(
           request.params.symbol,

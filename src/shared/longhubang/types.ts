@@ -101,6 +101,9 @@ export interface LhbStockSummary {
 }
 
 export interface LhbQueryResult extends LhbFreshness {
+  /** Complete ordered chart collection before pagination; dates/reasons only include matching events. */
+  chartStocks: LhbChartStock[];
+  chartExcludedCount: number;
   stocks: LhbStockSummary[];
   facets: { boards: string[]; reasons: Array<{ code: string; text: string }> };
   items: LhbEvent[];
@@ -109,6 +112,13 @@ export interface LhbQueryResult extends LhbFreshness {
   pageSize: number;
   summary: { securities: number; tradingDays: number };
   coverage: { startDate: string; endDate: string; complete: true };
+}
+
+export interface LhbChartStock {
+  symbol: string;
+  name: string;
+  exchange: LhbExchange;
+  events: Array<{ date: string; reasons: string[] }>;
 }
 
 export interface LhbSeat {

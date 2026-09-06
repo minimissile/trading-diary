@@ -1,3 +1,4 @@
+import { useChartSourceState } from '../../hooks/useChartSourceState';
 import { useState } from 'react';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Checkbox, Empty, Form, Input, InputNumber, Select, Skeleton, Table, Tabs, Tag } from 'antd';
@@ -17,7 +18,7 @@ const poolNames = { personal: '我的自选（沪深 A 股）', custom: '独立�
 const dateTime = (value: string): string => new Date(value).toLocaleString('zh-CN', { hour12: false });
 
 export default function QuantResearchPage(): React.JSX.Element {
-  const [workspace, setWorkspace] = useState<'technical' | ResearchKind>('technical');
+  const [workspace, setWorkspace] = useChartSourceState<'technical' | ResearchKind>('quant:workspace', 'technical');
   const state = useQuery({ queryKey: stateKey, queryFn: () => window.desktop.quantResearch.getState(), retry: false });
   return (
     <div className="quant-research-page">
@@ -68,8 +69,8 @@ function QuantWorkspace({ state }: { state: QuantResearchState }): React.JSX.Ele
   const [draft, setDraft] = useState(state.settings);
   const [symbols, setSymbols] = useState(state.settings.symbols.join(', '));
   const [validation, setValidation] = useState<string | null>(null);
-  const [tab, setTab] = useState('signals');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useChartSourceState('quant:tab', 'signals');
+  const [selectedId, setSelectedId] = useChartSourceState<string | null>('quant:selected-run', null);
   const scanning = useIsMutating({ mutationKey: scanKey }) > 0;
   const selected = useQuery({
     queryKey: ['quant-research', 'run', selectedId],

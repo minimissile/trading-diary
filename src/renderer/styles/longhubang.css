@@ -127,6 +127,8 @@
 }
 .lhb-result-counts {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 24px;
   font-size: 12px;
   color: var(--ui-muted);

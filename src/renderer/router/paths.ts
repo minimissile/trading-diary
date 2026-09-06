@@ -9,6 +9,7 @@ export const routePaths = {
   positionHistory: '/positions/history',
   positionPnlCalendar: '/positions/pnl-calendar',
   positionChart: '/positions/chart/:symbol',
+  chartWorkspace: '/charts/:contextId/:symbol?',
   dividends: '/dividends',
   /** @deprecated 兼容旧链接，路由层重定向至 positions */
   portfolio: '/portfolio',
@@ -24,6 +25,10 @@ export const routePaths = {
   about: '/about',
   devLlm: '/dev/llm',
 } as const;
+
+export function buildChartWorkspacePath(contextId: string, symbol: string): string {
+  return `/charts/${encodeURIComponent(contextId)}/${encodeURIComponent(symbol.trim().toUpperCase())}`;
+}
 
 /**
  * 构建持仓标的 K 线页路径。

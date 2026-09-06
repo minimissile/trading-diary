@@ -1,9 +1,10 @@
+import { useChartSourceState } from '../hooks/useChartSourceState';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, DatePicker, Empty, Form, Input, InputNumber, Select, Skeleton, Table, Tabs, Tag } from 'antd';
 import { ExperimentOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { Link } from 'react-router';
+import { ChartLink } from '../components/chart/ChartLink';
 import dayjs from 'dayjs';
 import { STOCK_STRATEGIES, completedStrategyDate } from '../../shared/strategy/catalog';
 import type {
@@ -18,7 +19,6 @@ import { stockStrategySettingsSchema } from '../../shared/schemas/requests/stock
 import { StrategyEquityChart } from '../components/trading/StrategyEquityChart';
 import { AiStockSelection } from '../components/trading/AiStockSelection';
 import { SELECTION_PLATFORMS } from '../../shared/strategy/ai-selection';
-import { buildPositionChartPath } from '../router/paths';
 import { ValueDisplay } from '../lib/trading-format';
 import '../styles/stock-strategy.css';
 
@@ -65,11 +65,11 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
   const [symbols, setSymbols] = useState(initial.settings.symbols.join(', '));
   const [validation, setValidation] = useState<string | null>(null);
   const [history, setHistory] = useState(initial.screens);
-  const [historical, setHistorical] = useState<StockScreenResult | null>(null);
+  const [historical, setHistorical] = useChartSourceState<StockScreenResult | null>('strategy:history', null);
   const [backtest, setBacktest] = useState(initial.lastBacktest);
   const [startDate, setStartDate] = useState(dayjs(completedStrategyDate()).subtract(1, 'year').format('YYYY-MM-DD'));
   const [endDate, setEndDate] = useState(completedStrategyDate());
-  const [tab, setTab] = useState('daily');
+  const [tab, setTab] = useChartSourceState('strategy:tab', 'daily');
   const screenKey = ['stock-strategy', 'screen', active];
   const daily = useQuery({
     queryKey: screenKey,
@@ -149,7 +149,9 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
         <div className="stock-strategy-stock">
           <b>{row.rank.toString().padStart(2, '0')}</b>
           <span>
-            <Link to={buildPositionChartPath(row.symbol)}>{row.name}</Link>
+            <ChartLink symbol={row.symbol} items={snapshot?.candidates ?? []} title="策略选股">
+              {row.name}
+            </ChartLink>
             <small>{row.symbol}</small>
           </span>
         </div>

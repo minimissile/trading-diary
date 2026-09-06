@@ -1,72 +1,124 @@
-/* 图表页占满内容区，禁止外层滚动，K 线区域最大化 */
-.app-page-scroll:has(.symbol-chart-page) {
-  display: flex;
-  overflow: hidden;
-  min-height: 0;
-  flex-direction: column;
-}
-
+/* A dedicated route owns the viewport below the native window controls. */
 .symbol-chart-page {
   display: flex;
-  box-sizing: border-box;
   width: 100%;
-  max-width: none;
-  height: 100%;
+  height: calc(100dvh - var(--window-titlebar-height, 0px));
+  min-width: 0;
   min-height: 0;
-  flex: 1;
   flex-direction: column;
+  gap: 0;
+  overflow: hidden;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  background: #061521;
+  color: var(--td-color-ink);
+  background: var(--td-color-canvas);
+}
+
+/* Global document headers reserve bottom space; chart regions must touch. */
+.symbol-chart-page header {
+  margin: 0;
+}
+
+/* Keep the chart workspace and its controls square, including the settings portal. */
+#root .symbol-chart-page,
+#root
+  .symbol-chart-page
+  :is(
+    section,
+    header,
+    footer,
+    aside,
+    .ant-btn,
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-segmented,
+    .ant-segmented-item,
+    .ant-segmented-item-label,
+    .ant-segmented-thumb,
+    .ant-alert,
+    .ant-checkbox-inner
+  ),
+.symbol-chart-settings-popup.ant-popover,
+.symbol-chart-settings-popup.ant-popover
+  :is(
+    .ant-popover-container,
+    .ant-popover-inner,
+    .ant-segmented,
+    .ant-segmented-item,
+    .ant-segmented-item-label,
+    .ant-segmented-thumb,
+    .ant-checkbox-inner
+  ) {
+  border-radius: 0;
 }
 
 .symbol-chart-toolbar {
   display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
+  flex: 0 0 50px;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  min-height: 44px;
-  padding: 6px 10px;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 12px 0 8px;
   border-bottom: 1px solid var(--td-color-line);
-  background: #071722;
+  background: var(--td-color-surface-subtle);
 }
 
 .symbol-chart-toolbar-left,
 .symbol-chart-toolbar-right {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 0;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.symbol-chart-toolbar-left {
+  flex-shrink: 0;
 }
 
 .symbol-chart-toolbar-right {
-  justify-content: flex-end;
+  gap: 6px;
+  overflow-x: auto;
 }
 
-.symbol-chart-back {
+.symbol-chart-toolbar-right > * {
   flex-shrink: 0;
-  padding-inline: 8px !important;
-  color: var(--td-color-ink-secondary) !important;
+}
+
+.symbol-chart-toolbar .ant-btn {
+  height: 34px;
+  padding-inline: 10px;
+}
+
+.symbol-chart-toolbar .ant-btn-icon-only {
+  width: 34px;
+  padding-inline: 0;
+}
+
+.symbol-chart-period-tabs.ant-segmented {
+  padding: 3px;
+}
+
+.symbol-chart-period-tabs .ant-segmented-item-label {
+  min-height: 30px;
+  padding-inline: 10px;
+  line-height: 30px;
 }
 
 .symbol-chart-title-block {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  align-items: baseline;
+  gap: 6px;
+  padding-inline: 4px;
   min-width: 0;
 }
 
 .symbol-chart-title {
+  max-width: 150px;
   overflow: hidden;
-  color: #eef6fc;
   font-size: 14px;
   font-weight: 650;
-  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -74,75 +126,104 @@
 .symbol-chart-code {
   color: var(--td-color-ink-tertiary);
   font-family: var(--td-font-numeric);
-  font-size: 12px;
-}
-
-.symbol-chart-kind-tag {
-  margin: 0;
-  padding-inline: 6px;
-  line-height: 18px;
+  font-size: 11px;
 }
 
 .symbol-chart-quote {
-  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 4px;
   font-family: var(--td-font-numeric);
-  color: var(--td-color-ink-secondary);
-  font-size: 13px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol-chart-quote b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.symbol-chart-body,
+.symbol-chart-main,
+.symbol-chart-stage {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.symbol-chart-main,
+.symbol-chart-stage {
+  flex-direction: column;
+}
+
+.symbol-chart-stage {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.symbol-chart-status {
+  display: flex;
+  flex: 0 0 22px;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 10px;
+  border-top: 1px solid var(--td-color-line);
+  color: var(--td-color-ink-tertiary);
+  font-size: 10px;
   white-space: nowrap;
+}
+
+.symbol-chart-status-time {
+  margin-left: auto;
 }
 
 .symbol-chart-error {
   flex-shrink: 0;
   margin: 0;
-  padding: 6px 10px;
+  padding: 4px 10px;
   border: 0;
-  border-bottom: 1px solid #6e3542;
+  border-bottom: 1px solid var(--td-color-line);
   border-radius: 0;
-}
-
-.symbol-chart-marker-legend {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-
-.symbol-chart-marker-legend .ant-tag {
-  margin: 0;
 }
 
 .symbol-chart-indicator-panel {
   display: grid;
-  gap: 12px;
-  min-width: 220px;
+  gap: 14px;
+  min-width: 250px;
 }
 
 .symbol-chart-control-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--td-space-3);
   align-items: center;
+  gap: 12px;
 }
 
 .symbol-chart-control-label {
-  min-width: 36px;
+  min-width: 56px;
   color: var(--td-color-ink-secondary);
   font-size: 12px;
 }
 
-.symbol-chart-stage {
+.symbol-chart-loading,
+.symbol-chart-empty {
   display: flex;
-  overflow: hidden;
-  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   flex: 1;
-  flex-direction: column;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: #061521;
+  color: var(--td-color-ink-tertiary);
+  font-size: 12px;
 }
 
-/* klinecharts 要求容器有明确高度；仅 min-height 会导致内部 height:100% 解析为 0 */
+.trading-chart-frame,
 .trading-chart-host {
   position: relative;
   width: 100%;
@@ -156,13 +237,438 @@
   height: 100% !important;
 }
 
-@media (max-width: 960px) {
-  .symbol-chart-toolbar {
-    padding-inline: 8px;
+.chart-event-tooltip {
+  position: absolute;
+  z-index: 12;
+  width: min(352px, calc(100% - 16px));
+  max-height: calc(100% - 24px);
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--td-color-line-strong);
+  border-radius: 0;
+  background: var(--td-color-surface);
+  color: var(--td-color-ink);
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.chart-event-tooltip > div + div {
+  margin-top: 8px;
+}
+
+.chart-event-tooltip p {
+  margin: 2px 0 0;
+  color: var(--td-color-ink-secondary);
+}
+
+.symbol-chart-load-notice {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 70px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 90px);
+  padding: 6px 10px;
+  border: 1px solid var(--td-color-line);
+  color: var(--td-color-ink-secondary);
+  background: var(--td-color-surface-subtle);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.symbol-chart-load-notice.is-initial {
+  inset: 0;
+  max-width: none;
+  justify-content: center;
+  border: 0;
+  background: var(--td-color-canvas);
+}
+
+.chart-stock-list {
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+  margin: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--td-color-line);
+  background: var(--td-color-surface-subtle);
+}
+
+.chart-stock-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 7px;
+  font-size: 12px;
+}
+
+.chart-stock-list-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-stock-list-heading > span {
+  color: var(--td-color-ink-tertiary);
+  font-family: var(--td-font-numeric);
+}
+
+.chart-stock-search {
+  padding: 0 8px 8px;
+}
+
+.chart-stock-columns {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 12px;
+  border-block: 1px solid var(--td-color-line);
+  color: var(--td-color-ink-tertiary);
+  font-size: 10px;
+}
+
+.chart-stock-rows {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chart-stock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--td-color-line) 45%, transparent);
+  border-radius: 0;
+  color: var(--td-color-ink);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chart-stock-row:hover {
+  background: var(--td-select-option-hover-bg);
+}
+
+.chart-stock-row.is-selected {
+  background: var(--td-select-option-selected-bg);
+  box-shadow: inset 2px 0 var(--td-color-accent);
+}
+
+.chart-stock-row:focus-visible {
+  outline: 1px solid var(--td-color-accent);
+  outline-offset: -2px;
+}
+
+.chart-stock-name,
+.chart-stock-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chart-stock-name strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-stock-name small {
+  color: var(--td-color-ink-tertiary);
+  font-family: var(--td-font-numeric);
+  font-size: 11px;
+}
+
+.chart-stock-numbers {
+  flex-shrink: 0;
+  align-items: flex-end;
+  font-family: var(--td-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-stock-numbers strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.chart-stock-numbers small {
+  font-size: 11px;
+}
+
+.chart-quote-up {
+  color: var(--td-color-profit);
+}
+
+.chart-quote-down {
+  color: var(--td-color-loss);
+}
+
+.chart-stock-no-results,
+.chart-stock-list-error {
+  padding: 12px;
+  color: var(--td-color-ink-tertiary);
+  font-size: 12px;
+}
+
+.symbol-chart-detail {
+  display: flex;
+  flex: 0 0 228px;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 14px 12px;
+  border-left: 1px solid var(--td-color-line);
+  background: var(--td-color-surface-subtle);
+}
+
+.symbol-chart-detail > strong {
+  font-size: 16px;
+}
+
+.symbol-chart-detail-price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px 10px;
+  font-family: var(--td-font-numeric);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol-chart-detail-price b {
+  font-size: 28px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+
+.symbol-chart-detail-price > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  line-height: 1.4;
+}
+
+.symbol-chart-detail-section h3 {
+  margin: 0;
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--td-color-line);
+  color: var(--td-color-ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.symbol-chart-detail dl {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+
+.symbol-chart-detail dl > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+  padding-block: 4px;
+  line-height: 18px;
+}
+
+.symbol-chart-detail dt {
+  flex-shrink: 0;
+  color: var(--td-color-ink-tertiary);
+}
+
+.symbol-chart-detail dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-family: var(--td-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol-chart-dividend {
+  display: grid;
+  gap: 4px;
+  padding-block: 6px;
+  font-size: 11px;
+}
+
+.symbol-chart-dividend p {
+  margin: 0;
+}
+
+.symbol-chart-dividend span {
+  color: var(--td-color-ink-tertiary);
+}
+
+@media (max-width: 1000px) {
+  .symbol-chart-title-block {
+    flex-direction: column;
+    gap: 0;
   }
 
   .symbol-chart-quote {
-    width: 100%;
-    padding-left: 36px;
+    flex-direction: column;
+    gap: 0;
   }
+
+  .chart-stock-list {
+    flex-basis: 190px;
+  }
+}
+
+@media (max-width: 680px) {
+  .symbol-chart-toolbar-left {
+    flex-shrink: 1;
+  }
+
+  .symbol-chart-title {
+    max-width: 85px;
+  }
+
+  .symbol-chart-quote {
+    display: none;
+  }
+
+  .chart-stock-list {
+    flex-basis: 150px;
+  }
+
+  .chart-stock-row {
+    padding-inline: 8px;
+  }
+
+  .symbol-chart-body {
+    position: relative;
+  }
+
+  .symbol-chart-detail {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 2;
+    width: 228px;
+    box-shadow: var(--td-shadow-floating);
+  }
+
+  .symbol-chart-status {
+    gap: 8px;
+  }
+}
+
+.symbol-chart-canvas {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.symbol-chart-canvas[hidden] {
+  display: none;
+}
+
+.intraday-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--td-color-surface);
+}
+
+.intraday-state {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--td-color-ink-secondary);
+}
+
+.intraday-state p {
+  font-size: 12px;
+}
+
+.intraday-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 10px 14px;
+  color: var(--td-color-ink-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.intraday-average {
+  color: var(--td-color-warning, #e3bb73);
+}
+.intraday-plot {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.intraday-plot text {
+  fill: currentColor;
+  font: 11px var(--td-font-numeric);
+}
+.intraday-plot {
+  color: var(--td-color-ink-tertiary);
+}
+.intraday-grid {
+  stroke: var(--td-color-line);
+  stroke-dasharray: 3 4;
+}
+.intraday-baseline {
+  stroke: var(--td-color-ink-tertiary);
+  stroke-dasharray: 5 5;
+}
+.intraday-price-line {
+  stroke: var(--td-color-ink);
+}
+.intraday-average-line {
+  stroke: var(--td-color-warning, #e3bb73);
+}
+.intraday-price-line,
+.intraday-average-line {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.intraday-crosshair {
+  stroke: var(--td-color-ink-secondary);
+  stroke-dasharray: 4 4;
+  fill: var(--td-color-ink);
+}
+.intraday-source {
+  padding: 6px 14px;
+  color: var(--td-color-ink-tertiary);
+  font-size: 10px;
+}
+.chart-intraday-modal .ant-modal-container,
+.chart-intraday-modal .ant-modal-content {
+  border-radius: 0;
+}
+.chart-intraday-modal-body {
+  display: flex;
+  height: min(540px, 70dvh);
+  min-height: 280px;
 }

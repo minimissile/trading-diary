@@ -230,7 +230,6 @@
 .ant-modal .ant-modal-body {
   max-height: calc(100dvh - 220px);
   overflow: auto;
-  scrollbar-gutter: stable;
 }
 .ant-modal .ant-modal-footer {
   display: flex;

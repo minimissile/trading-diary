@@ -70,6 +70,7 @@ export const ipcChannels = {
   marketListDividends: 'desktop:market:list-dividends',
   marketListNews: 'desktop:market:list-news',
   marketListKlines: 'desktop:market:list-klines',
+  marketGetIntraday: 'desktop:market:get-intraday',
   watchlistListPools: 'desktop:watchlist:list-pools',
   watchlistListPersonal: 'desktop:watchlist:listPersonal',
   watchlistGetQuotes: 'desktop:watchlist:getQuotes',

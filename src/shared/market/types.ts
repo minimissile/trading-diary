@@ -43,6 +43,11 @@ export interface MarketQuote {
   amount: number | null;
   peTtm: number | null;
   pb: number | null;
+  amplitude?: number | null;
+  turnoverRate?: number | null;
+  volumeRatio?: number | null;
+  totalMarketValue?: number | null;
+  circulatingMarketValue?: number | null;
   dividendYieldTtm: number | null;
   nav: number | null;
   navDate: string | null;
@@ -125,4 +130,24 @@ export interface KLineListResult {
   bars: KLineBar[];
   /** 是否仍存在更早历史（可用于图表向左加载）。 */
   hasMoreHistory: boolean;
+}
+
+export interface IntradayPoint {
+  timestamp: number;
+  time: string;
+  price: number;
+  average: number | null;
+  /** 单分钟成交量，单位为股 / 份。 */
+  volume: number;
+  amount: number | null;
+}
+
+export interface IntradayResult {
+  symbol: string;
+  name: string;
+  date: string;
+  prevClose: number | null;
+  points: IntradayPoint[];
+  availableDates: string[];
+  source: 'eastmoney' | 'tencent' | 'tdx';
 }

@@ -8,7 +8,10 @@ import type {
   LhbStatus,
   LhbStockSummary,
   LhbInstitution,
+  LhbChartStock,
 } from '../../shared/longhubang/types';
+import { LHB_PERIOD_LABELS } from '../../shared/longhubang/types';
+import { detectExchangeMarket } from '../market/eastmoney/symbols';
 import { LHB_NUMERIC_FILTERS, lhbRangeKeys, type LhbNumericField } from '../../shared/longhubang/filters';
 import { lhbDetailSchema, lhbQuerySchema } from '../../shared/schemas/requests/longhubang.requests';
 import { EastMoneyLonghubangProvider, type LhbProvider } from '../market/eastmoney/longhubang-provider';
@@ -200,6 +203,40 @@ export function summarizeLhbStocks(
     });
 }
 
+function chartCollection(events: LhbEvent[], stocks: LhbStockSummary[], input: LhbQueryInput) {
+  const datesByStock = new Map<string, Map<string, Set<string>>>();
+  for (const event of events) {
+    const key = securityKey(event);
+    const dates = datesByStock.get(key) ?? new Map<string, Set<string>>();
+    const reasons = dates.get(event.date) ?? new Set<string>();
+    reasons.add(`${LHB_PERIOD_LABELS[event.period]} · ${event.reason}`);
+    dates.set(event.date, reasons);
+    datesByStock.set(key, dates);
+  }
+  const ordered = input.view === 'stocks' ? stocks.map((stock) => stock.latestEvent) : events;
+  const seen = new Set<string>();
+  const chartStocks: LhbChartStock[] = [];
+  let chartExcludedCount = 0;
+  for (const event of ordered) {
+    const key = securityKey(event);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (event.securityType !== 'stock' || detectExchangeMarket(event.symbol) !== event.exchange) {
+      chartExcludedCount++;
+      continue;
+    }
+    chartStocks.push({
+      symbol: event.symbol,
+      name: event.name,
+      exchange: event.exchange,
+      events: [...datesByStock.get(key)!]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, reasons]) => ({ date, reasons: [...reasons] })),
+    });
+  }
+  return { chartStocks, chartExcludedCount };
+}
+
 export class LonghubangService {
   private readonly pending = new Map<string, Promise<Cached<unknown>>>();
 
@@ -298,6 +335,7 @@ export class LonghubangService {
     const page = Math.min(input.page ?? 1, Math.max(1, Math.ceil(total / pageSize)));
     return {
       ...freshness,
+      ...chartCollection(filtered, stocks, input),
       items: filtered.slice((page - 1) * pageSize, page * pageSize),
       stocks: stocks.slice((page - 1) * pageSize, page * pageSize),
       total,
