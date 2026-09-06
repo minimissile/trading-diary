@@ -26,6 +26,8 @@ interface LlmDefaults {
 function loadDefaults(): LlmDefaults {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
+    // 正式包从 out/main 定位 out/service 的默认配置。
+    path.join(moduleDir, '..', 'service', 'config', 'llm.defaults.json'),
     path.join(moduleDir, 'config', 'llm.defaults.json'),
     path.join(process.cwd(), 'config', 'llm.defaults.json'),
     path.join(process.cwd(), 'out', 'service', 'config', 'llm.defaults.json'),

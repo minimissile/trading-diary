@@ -73,6 +73,8 @@ export function resolvePromptsDir(explicitDir?: string): string {
   if (explicitDir && fs.existsSync(explicitDir)) return explicitDir;
 
   const candidates = [
+    // 后台被打包到 out/main，静态资源仍位于 out/service；不能依赖启动工作目录。
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'service', 'prompts'),
     path.join(path.dirname(fileURLToPath(import.meta.url)), 'prompts'),
     path.join(process.cwd(), 'out', 'service', 'prompts'),
     path.join(process.cwd(), 'src', 'prompts'),
