@@ -78,7 +78,7 @@ describe('chart data switching', () => {
   it('does not replace the selected stock when a previous slow request finishes later', async () => {
     let finishFirst!: (value: KLineListResult) => void;
     listKlines.mockImplementation((symbol: string) =>
-      symbol === 'A'
+      symbol === 'US:A'
         ? new Promise<KLineListResult>((resolve) => {
             finishFirst = resolve;
           })

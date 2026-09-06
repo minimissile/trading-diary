@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import dayjs from 'dayjs';
 import { Alert, App, Button, DatePicker, Empty, Input, InputNumber, Select, Space, Table, Tag, Segmented } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { LineChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { CheckOutlined, LineChartOutlined, ReloadOutlined, SearchOutlined, StarOutlined } from '@ant-design/icons';
 import type {
   LhbEvent,
   LhbExchange,
@@ -23,6 +23,8 @@ import { lhbCalendarRange, shiftLhbCalendar, type LhbCalendarPeriod } from '../.
 import { useChartSourceState } from '../hooks/useChartSourceState';
 import { createChartSession, type ChartStock } from '../lib/chart/chart-session';
 import { buildChartWorkspacePath } from '../router/paths';
+import { usePersonalWatchlistQuery } from '../lib/queries/useWatchlistQueries';
+import { useWatchlistAction } from '../components/watchlist/watchlist-utils';
 import '../styles/longhubang.css';
 
 const sortOptions: Array<{ value: LhbSort; label: string }> = [
@@ -93,6 +95,13 @@ export function DragonTigerPage(): React.JSX.Element {
   const [draft, setDraft] = useChartSourceState<Draft>('lhb:draft', {});
   const [submitted, setSubmitted] = useChartSourceState<LhbQueryInput | null>('lhb:submitted', null);
   const [selected, setSelected] = useState<LhbEvent | null>(null);
+  const [addingWatchlistKey, setAddingWatchlistKey] = useState<string | null>(null);
+  const personalWatchlist = usePersonalWatchlistQuery();
+  const { busy: watchlistBusy, run: runWatchlistAction } = useWatchlistAction();
+  const watchlistKeys = useMemo(
+    () => new Set(personalWatchlist.data?.items.map((item) => `${item.venue}:${item.symbol}`) ?? []),
+    [personalWatchlist.data?.items],
+  );
   const [validation, setValidation] = useState<string | null>(null);
   const [latestLoading, setLatestLoading] = useState(false);
   const refresh = useRef(false);
@@ -171,6 +180,36 @@ export function DragonTigerPage(): React.JSX.Element {
       图表
     </Button>
   );
+  const watchlistAction = (event: LhbEvent, size: 'small' | 'middle' = 'small'): React.JSX.Element => {
+    const key = `${event.exchange}:${event.symbol}`;
+    const added = watchlistKeys.has(key);
+    const supported = event.securityType === 'stock' && (event.exchange === 'SH' || event.exchange === 'SZ');
+    return (
+      <Button
+        size={size}
+        icon={added ? <CheckOutlined /> : <StarOutlined />}
+        loading={addingWatchlistKey === key}
+        disabled={added || !supported || watchlistBusy || personalWatchlist.isPending || personalWatchlist.isError}
+        title={
+          !supported ? '当前自选名单支持沪深股票，暂不支持此类标的' : added ? '已在我的自选中' : `将${event.name}加入我的自选`
+        }
+        onClick={async () => {
+          if (watchlistBusy || added || !supported) return;
+          setAddingWatchlistKey(key);
+          try {
+            await runWatchlistAction(async () => {
+              const result = await window.desktop.watchlist.add({ symbol: event.symbol });
+              void message.success(result.alreadyExists ? `${event.name}已在自选名单中` : `${event.name}已加入我的自选`);
+            });
+          } finally {
+            setAddingWatchlistKey(null);
+          }
+        }}
+      >
+        {added ? '已加自选' : '加入自选'}
+      </Button>
+    );
+  };
   const startDate = draft.startDate ?? latestDate ?? '';
   const endDate = draft.endDate ?? latestDate ?? '';
   const patch = (value: Draft) => setDraft((current) => ({ ...current, ...value }));
@@ -328,10 +367,11 @@ export function DragonTigerPage(): React.JSX.Element {
     {
       title: '操作',
       key: 'actions',
-      width: 150,
+      width: 255,
       fixed: 'right',
       render: (_, event) => (
         <Space>
+          {watchlistAction(event)}
           {chartAction(event)}
           <Button size="small" onClick={() => setSelected(event)}>
             席位
@@ -402,10 +442,11 @@ export function DragonTigerPage(): React.JSX.Element {
     {
       title: '操作',
       key: 'action',
-      width: 225,
+      width: 330,
       fixed: 'right',
       render: (_, row) => (
         <Space>
+          {watchlistAction(row.latestEvent)}
           {chartAction(row.latestEvent)}
           <Button
             size="small"
@@ -471,6 +512,14 @@ export function DragonTigerPage(): React.JSX.Element {
           </Button>
         </Space>
       </header>
+      {personalWatchlist.isError ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="自选名单读取失败，重试后可加入自选"
+          action={<Button onClick={() => void personalWatchlist.refetch()}>重试</Button>}
+        />
+      ) : null}
       <section className="lhb-filter-panel" aria-label="龙虎榜查询条件">
         <div className="lhb-filter-heading">
           <h2>查询榜单</h2>
@@ -882,7 +931,7 @@ export function DragonTigerPage(): React.JSX.Element {
             dataSource={result.data?.stocks ?? []}
             size="small"
             loading={result.isFetching || status.isPending}
-            scroll={{ x: 1350 + extraColumns.length * 150 }}
+            scroll={{ x: 1455 + extraColumns.length * 150 }}
             pagination={pagination}
             locale={{ emptyText: empty }}
           />
@@ -893,7 +942,7 @@ export function DragonTigerPage(): React.JSX.Element {
             dataSource={result.data?.items ?? []}
             size="small"
             loading={result.isFetching || status.isPending}
-            scroll={{ x: 1330 + extraColumns.length * 140 }}
+            scroll={{ x: 1435 + extraColumns.length * 140 }}
             pagination={pagination}
             locale={{ emptyText: empty }}
           />
@@ -913,6 +962,7 @@ export function DragonTigerPage(): React.JSX.Element {
           event={selected}
           onClose={() => setSelected(null)}
           onHistory={history}
+          watchlistAction={watchlistAction(selected, 'middle')}
         />
       ) : null}
     </main>

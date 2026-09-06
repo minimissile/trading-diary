@@ -290,7 +290,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
       : [];
   const chartTitle = `策略观察池 · ${activeMeta?.title ?? '观察标的'}`;
   const canOpenChart = !tableLoading && !snapshotError && chartItems.length > 0;
-  const chartColumn: ColumnType<{ symbol: string; name: string }> = {
+  const chartColumn = {
     title: '图表',
     key: 'chart',
     fixed: 'right',
@@ -305,7 +305,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
         图表
       </Button>
     ),
-  };
+  } satisfies ColumnType<{ symbol: string; name: string }>;
 
   return (
     <div className="strategy-watchlist">

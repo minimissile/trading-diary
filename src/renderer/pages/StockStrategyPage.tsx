@@ -70,6 +70,7 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
   const [startDate, setStartDate] = useState(dayjs(completedStrategyDate()).subtract(1, 'year').format('YYYY-MM-DD'));
   const [endDate, setEndDate] = useState(completedStrategyDate());
   const [tab, setTab] = useChartSourceState('strategy:tab', 'daily');
+  const [selectionTab, setSelectionTab] = useChartSourceState('strategy:selection-tab', 'manual');
   const screenKey = ['stock-strategy', 'screen', active];
   const daily = useQuery({
     queryKey: screenKey,
@@ -78,7 +79,7 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
       void client.invalidateQueries({ queryKey: stateKey });
       return result;
     },
-    enabled: tab === 'daily',
+    enabled: selectionTab === 'manual' && tab === 'daily',
     retry: false,
     staleTime: 60_000,
     refetchInterval: 60_000,
@@ -185,32 +186,35 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
     },
   ];
   const error = validation ?? save.error?.message;
-  return (
-    <>
-      <AiStockSelection
-        disabled={busy}
-        onUsePool={async (result) => {
-          const next = stockStrategySettingsSchema.parse({
-            ...editedSettings,
-            poolId: 'custom',
-            symbols: result.stocks.map((stock) => stock.symbol),
-            selectionSource: {
-              platform: result.platform,
-              query: result.query,
-              queriedAt: result.createdAt,
-              snapshotId: result.id,
-            },
-          });
-          const saved = await window.desktop.stockStrategy.saveSettings(next);
-          setActive(saved);
-          setDraft(saved);
-          setSymbols(saved.symbols.join(', '));
-          setHistorical(null);
-          setValidation(null);
-          setTab('daily');
-          void client.invalidateQueries({ queryKey: stateKey });
-        }}
-      />
+  const aiSelection = (
+    <AiStockSelection
+      disabled={busy}
+      onUsePool={async (result) => {
+        const next = stockStrategySettingsSchema.parse({
+          ...editedSettings,
+          poolId: 'custom',
+          symbols: result.stocks.map((stock) => stock.symbol),
+          selectionSource: {
+            platform: result.platform,
+            query: result.query,
+            queriedAt: result.createdAt,
+            snapshotId: result.id,
+          },
+        });
+        const saved = await window.desktop.stockStrategy.saveSettings(next);
+        setActive(saved);
+        setDraft(saved);
+        setSymbols(saved.symbols.join(', '));
+        setHistorical(null);
+        setValidation(null);
+        setTab('daily');
+        setSelectionTab('manual');
+        void client.invalidateQueries({ queryKey: stateKey });
+      }}
+    />
+  );
+  const manualSelection = (
+    <div className="stock-strategy-manual">
       <section className="stock-strategy-config ui-panel" aria-label="策略配置">
         <div className="stock-strategy-section-heading">
           <div>
@@ -521,7 +525,17 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
           },
         ]}
       />
-    </>
+    </div>
+  );
+  return (
+    <Tabs
+      activeKey={selectionTab}
+      onChange={setSelectionTab}
+      items={[
+        { key: 'manual', label: '手动策略选股', children: manualSelection },
+        { key: 'ai', label: 'AI 智能选股', children: aiSelection },
+      ]}
+    />
   );
 }
 

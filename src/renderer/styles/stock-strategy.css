@@ -14,6 +14,11 @@
 .stock-strategy-report {
   min-width: 0;
 }
+.stock-strategy-manual {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
 .stock-strategy-heading,
 .stock-strategy-section-heading {
   display: flex;
@@ -114,16 +119,36 @@
 .ai-selection-result .ui-cell-secondary {
   display: block;
 }
-.ai-selection-metrics {
+.ai-selection-table-toolbar {
   display: flex;
-  gap: 5px 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   flex-wrap: wrap;
-  color: var(--ui-secondary-text);
-  font-size: 12px;
 }
-.ai-selection-metrics b {
-  font-weight: 400;
+.ai-selection-column-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  white-space: normal;
+}
+.ai-selection-column-title small {
   color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ai-selection-table .ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+.ai-selection-value {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ai-selection-value-up {
+  color: var(--td-color-profit);
+}
+.ai-selection-value-down {
+  color: var(--td-color-loss);
 }
 .ai-selection-explanation {
   white-space: pre-wrap;

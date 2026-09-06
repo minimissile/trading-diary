@@ -1,8 +1,5 @@
 import type { AlertEvent, AlertEventUserAction } from './alerts/event-types';
-import type {
-  CompanyAssistantAskInput,
-  CompanyAssistantResult,
-} from './ai/company-assistant';
+import type { CompanyAssistantAskInput, CompanyAssistantResult } from './ai/company-assistant';
 import type { FundProfileSummary } from './market/fund-profile';
 import type { IntradayResult } from './market/types';
 import type {
@@ -60,7 +57,12 @@ import type {
 } from './portfolio/ledger-import-types';
 import type { LicenseActivateResult, LicenseStatus } from './license/types';
 import type { BackupExportResult, BackupImportResult } from './backup/types';
+import type { TradeSnapshotInput, TradeSnapshotPayload } from './chart/trade-snapshot';
+import type { LonghubangApi } from './longhubang/types';
+import type { QuantResearchApi } from './quant-research/types';
 import type { CreatePlaybookRuleInput, PlaybookRule, PlaybookRuleStatus, UpdatePlaybookRuleInput } from './playbook/types';
+import type { StockStrategyApi } from './strategy/types';
+import type { PersonalWatchlistApi } from './watchlist/personal';
 import type {
   SipAiImportInput,
   SipAiImportPreviewResult,
@@ -541,17 +543,17 @@ export interface DesktopApi {
       beforeTimestamp?: number,
     ) => Promise<KLineListResult>;
   };
-  longhubang: import('./longhubang/types').LonghubangApi;
-  stockStrategy: import('./strategy/types').StockStrategyApi;
-  quantResearch: import('./quant-research/types').QuantResearchApi;
-  watchlist: import('./watchlist/personal').PersonalWatchlistApi & {
+  longhubang: LonghubangApi;
+  stockStrategy: StockStrategyApi;
+  quantResearch: QuantResearchApi;
+  watchlist: PersonalWatchlistApi & {
     listPools: () => Promise<WatchlistPoolMeta[]>;
     getPoolSnapshot: (poolId: WatchlistPoolId) => Promise<WatchlistPoolSnapshot>;
   };
   tradeSnapshot: {
     cancel: () => Promise<void>;
-    open: (input: import('./chart/trade-snapshot').TradeSnapshotInput) => Promise<string>;
-    payload: () => Promise<import('./chart/trade-snapshot').TradeSnapshotPayload>;
+    open: (input: TradeSnapshotInput) => Promise<string>;
+    payload: () => Promise<TradeSnapshotPayload>;
     ready: (error?: string) => Promise<void>;
   };
   portfolio: {

@@ -1,15 +1,14 @@
 import { useChartSourceState } from '../../hooks/useChartSourceState';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Empty, Form, Input, InputNumber, Segmented, Select, Skeleton, Table, Tag } from 'antd';
+import { Alert, App, Button, Empty, Form, Input, InputNumber, Segmented, Select, Skeleton, Tag } from 'antd';
 import { KeyOutlined, SearchOutlined, SaveOutlined } from '@ant-design/icons';
-import { ChartLink } from '../chart/ChartLink';
+import { AiSelectionResultsTable } from './AiSelectionResultsTable';
 import {
   SELECTION_PLATFORMS,
   aiSelectionQuerySchema,
   type AiSelectionResult,
   type AiSelectionState,
-  type AiSelectionStock,
   type SelectionPlatform,
 } from '../../../shared/strategy/ai-selection';
 
@@ -90,7 +89,7 @@ function SelectionWorkspace({
       if (!snapshot) return;
       await onUsePool({ ...snapshot, stocks: snapshot.stocks.filter((stock) => selectedKeys.includes(stock.symbol)) });
     },
-    onSuccess: () => void message.success('已应用到下方策略股票池，可进行日线筛选和固定池回测'),
+    onSuccess: () => void message.success('已应用到手动策略股票池，可进行日线筛选和固定池回测'),
   });
   const busy = save.isPending || run.isPending || usePool.isPending;
   const choosePlatform = (value: SelectionPlatform): void => {
@@ -112,7 +111,7 @@ function SelectionWorkspace({
       <div className="stock-strategy-section-heading">
         <div>
           <h2>平台智能选股</h2>
-          <p>用自然语言筛选沪深股票，再交给下方日线策略检验。</p>
+          <p>用自然语言筛选沪深股票，再到「手动策略选股」进行日线策略检验。</p>
         </div>
         <Segmented
           aria-label="选股平台"
@@ -223,50 +222,12 @@ function SelectionWorkspace({
           {snapshot.query !== query.trim() || snapshot.limit !== settings.limit ? (
             <Tag color="warning">当前显示上次查询，请重新查询以应用新条件</Tag>
           ) : null}
-          <Table<AiSelectionStock>
-            rowKey="symbol"
-            size="small"
-            dataSource={snapshot.stocks}
-            pagination={{ pageSize: 10, showSizeChanger: false }}
-            scroll={{ x: 840 }}
-            locale={{ emptyText: '平台未返回符合条件的沪深股票，可调整条件后重试' }}
-            rowSelection={{
-              selectedRowKeys: selectedKeys,
-              onChange: (keys) => setSelected(keys.map(String)),
-              getCheckboxProps: () => ({ disabled: busy }),
-            }}
-            columns={[
-              {
-                title: '标的',
-                key: 'stock',
-                width: 150,
-                render: (_, stock) => (
-                  <span>
-                    <ChartLink symbol={stock.symbol} items={snapshot.stocks} title="智能选股">
-                      {stock.name}
-                    </ChartLink>
-                    <small className="ui-cell-secondary">{stock.symbol}</small>
-                  </span>
-                ),
-              },
-              {
-                title: '平台返回指标（以字段日期为准）',
-                key: 'metrics',
-                render: (_, stock) => (
-                  <div className="ai-selection-metrics">
-                    {stock.metrics.length ? (
-                      stock.metrics.map((metric) => (
-                        <span key={metric.label}>
-                          <b>{metric.label}</b> {metric.value}
-                        </span>
-                      ))
-                    ) : (
-                      <span>平台未返回额外指标</span>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
+          <AiSelectionResultsTable
+            key={snapshot.id}
+            stocks={snapshot.stocks}
+            selectedKeys={selectedKeys}
+            onSelect={setSelected}
+            disabled={busy}
           />
           <div className="stock-strategy-actions">
             <Button
@@ -278,7 +239,7 @@ function SelectionWorkspace({
             >
               将勾选的 {selectedKeys.length} 只应用到策略股票池
             </Button>
-            <span className="stock-strategy-caption">导入后可在下方筛选和回测</span>
+            <span className="stock-strategy-caption">导入后自动切换到手动策略选股，可继续筛选和回测</span>
           </div>
           {snapshot.warnings.map((warning) => (
             <p className="stock-strategy-caption" key={warning}>

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Drawer, Empty, Select, Skeleton, Table, Tag } from 'antd';
+import { Alert, Button, Drawer, Empty, Select, Skeleton, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { HistoryOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { LhbEvent, LhbSeat } from '../../../shared/longhubang/types';
@@ -50,10 +50,12 @@ export function DragonTigerDetailDrawer({
   event,
   onClose,
   onHistory,
+  watchlistAction,
 }: {
   event: LhbEvent;
   onClose: () => void;
   onHistory: (event: LhbEvent) => void;
+  watchlistAction?: ReactNode;
 }): React.JSX.Element {
   const [selection, setSelection] = useState(event);
   const refresh = useRef(false);
@@ -86,9 +88,12 @@ export function DragonTigerDetailDrawer({
       className="lhb-drawer"
       rootStyle={{ top: 'var(--window-titlebar-height, 0px)' }}
       extra={
-        <Button icon={<ReloadOutlined />} onClick={reload} loading={detail.isFetching}>
-          刷新
-        </Button>
+        <Space>
+          {watchlistAction}
+          <Button icon={<ReloadOutlined />} onClick={reload} loading={detail.isFetching}>
+            刷新
+          </Button>
+        </Space>
       }
     >
       <div className="lhb-detail-date">
