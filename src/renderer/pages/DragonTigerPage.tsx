@@ -24,7 +24,7 @@ import { useChartSourceState } from '../hooks/useChartSourceState';
 import { createChartSession, type ChartStock } from '../lib/chart/chart-session';
 import { buildChartWorkspacePath } from '../router/paths';
 import { usePersonalWatchlistQuery } from '../lib/queries/useWatchlistQueries';
-import { useWatchlistAction } from '../components/watchlist/watchlist-utils';
+import { WatchlistAddModal } from '../components/watchlist/WatchlistAddModal';
 import '../styles/longhubang.css';
 
 const sortOptions: Array<{ value: LhbSort; label: string }> = [
@@ -95,9 +95,8 @@ export function DragonTigerPage(): React.JSX.Element {
   const [draft, setDraft] = useChartSourceState<Draft>('lhb:draft', {});
   const [submitted, setSubmitted] = useChartSourceState<LhbQueryInput | null>('lhb:submitted', null);
   const [selected, setSelected] = useState<LhbEvent | null>(null);
-  const [addingWatchlistKey, setAddingWatchlistKey] = useState<string | null>(null);
+  const [addWatchlistSeed, setAddWatchlistSeed] = useState<string | null>(null);
   const personalWatchlist = usePersonalWatchlistQuery();
-  const { busy: watchlistBusy, run: runWatchlistAction } = useWatchlistAction();
   const watchlistKeys = useMemo(
     () => new Set(personalWatchlist.data?.items.map((item) => `${item.venue}:${item.symbol}`) ?? []),
     [personalWatchlist.data?.items],
@@ -112,9 +111,14 @@ export function DragonTigerPage(): React.JSX.Element {
     retry: false,
   });
   const latestDate = status.data?.latestDate;
+  const earliestDate = dayjs().subtract(1, 'year').format('YYYY-MM-DD');
   const input = useMemo<LhbQueryInput | null>(
     () =>
-      submitted ??
+      submitted ? {
+        ...submitted,
+        startDate: submitted.startDate < earliestDate ? earliestDate : submitted.startDate,
+        endDate: submitted.endDate < earliestDate ? earliestDate : submitted.endDate,
+      } :
       (latestDate
         ? {
             startDate: latestDate,
@@ -125,7 +129,7 @@ export function DragonTigerPage(): React.JSX.Element {
             pageSize: 20,
           }
         : null),
-    [submitted, latestDate],
+    [submitted, latestDate, earliestDate],
   );
   // Freeze the initial latest-day query too, so returning tomorrow restores the same source range.
   if (input && !submitted) setSubmitted(input);
@@ -188,38 +192,27 @@ export function DragonTigerPage(): React.JSX.Element {
       <Button
         size={size}
         icon={added ? <CheckOutlined /> : <StarOutlined />}
-        loading={addingWatchlistKey === key}
-        disabled={added || !supported || watchlistBusy || personalWatchlist.isPending || personalWatchlist.isError}
+        disabled={added || !supported || personalWatchlist.isPending || personalWatchlist.isError}
         title={
           !supported ? '当前自选名单支持沪深股票，暂不支持此类标的' : added ? '已在我的自选中' : `将${event.name}加入我的自选`
         }
-        onClick={async () => {
-          if (watchlistBusy || added || !supported) return;
-          setAddingWatchlistKey(key);
-          try {
-            await runWatchlistAction(async () => {
-              const result = await window.desktop.watchlist.add({ symbol: event.symbol });
-              void message.success(result.alreadyExists ? `${event.name}已在自选名单中` : `${event.name}已加入我的自选`);
-            });
-          } finally {
-            setAddingWatchlistKey(null);
-          }
-        }}
+        onClick={() => setAddWatchlistSeed(event.symbol)}
       >
         {added ? '已加自选' : '加入自选'}
       </Button>
     );
   };
-  const startDate = draft.startDate ?? latestDate ?? '';
-  const endDate = draft.endDate ?? latestDate ?? '';
+  const recentDate = (date: string) => date && date < earliestDate ? earliestDate : date;
+  const startDate = recentDate(draft.startDate ?? latestDate ?? '');
+  const endDate = recentDate(draft.endDate ?? latestDate ?? '');
   const patch = (value: Draft) => setDraft((current) => ({ ...current, ...value }));
   const submit = (value: Draft = draft) => {
     const search = value.keyword?.trim() ?? '';
     const parsed = lhbQuerySchema.safeParse({
       ...value,
       includeInstitution: value.includeInstitution || extraColumns.some((field) => field.startsWith('institution')),
-      startDate: value.startDate ?? latestDate ?? '',
-      endDate: value.endDate ?? latestDate ?? '',
+      startDate: recentDate(value.startDate ?? latestDate ?? ''),
+      endDate: recentDate(value.endDate ?? latestDate ?? ''),
       keyword: /^\d{6}$/u.test(search) ? undefined : search || undefined,
       symbol: /^\d{6}$/u.test(search) ? search : undefined,
       sort: value.sort ?? (value.view === 'stocks' ? 'appearances' : 'net'),
@@ -253,7 +246,7 @@ export function DragonTigerPage(): React.JSX.Element {
   };
   const history = (event: LhbEvent) => {
     const value = {
-      startDate: '2004-01-01',
+      startDate: earliestDate,
       endDate: latestDate ?? event.date,
       keyword: event.symbol,
       securityType: event.securityType === 'bond' ? ('bond' as const) : ('stock' as const),
@@ -551,7 +544,7 @@ export function DragonTigerPage(): React.JSX.Element {
             <Space>
               <Button
                 onClick={() => choosePeriod(calendarPeriod, shiftLhbCalendar(startDate, calendarPeriod, -1))}
-                disabled={!startDate}
+                disabled={!startDate || startDate <= earliestDate}
               >
                 前一{{ day: '天', week: '周', month: '月', quarter: '季度' }[calendarPeriod]}
               </Button>
@@ -570,6 +563,7 @@ export function DragonTigerPage(): React.JSX.Element {
             {calendarPeriod === 'custom' ? (
               <DatePicker.RangePicker
                 aria-label="上榜日期区间"
+                minDate={dayjs(earliestDate)}
                 allowClear={false}
                 value={[startDate ? dayjs(startDate) : null, endDate ? dayjs(endDate) : null]}
                 onChange={(dates) => {
@@ -582,6 +576,7 @@ export function DragonTigerPage(): React.JSX.Element {
             ) : (
               <DatePicker
                 aria-label="上榜日期"
+                minDate={dayjs(earliestDate)}
                 allowClear={false}
                 picker={calendarPeriod === 'day' ? 'date' : calendarPeriod}
                 value={startDate ? dayjs(startDate) : null}
@@ -598,7 +593,7 @@ export function DragonTigerPage(): React.JSX.Element {
             <span>标的代码 / 名称</span>
             <Input
               allowClear
-              placeholder="六位代码可查询跨年历史"
+              placeholder="输入代码或名称，仅查询最近一年"
               value={draft.keyword ?? ''}
               onChange={(event) => patch({ keyword: event.target.value })}
               onPressEnter={() => submit()}
@@ -926,6 +921,7 @@ export function DragonTigerPage(): React.JSX.Element {
         </div>
         {stocksView ? (
           <Table<LhbStockSummary>
+            sticky={{ offsetHeader: 0, getContainer: () => document.querySelector<HTMLElement>('.app-page-scroll') ?? window }}
             rowKey="key"
             columns={stockColumns}
             dataSource={result.data?.stocks ?? []}
@@ -937,6 +933,7 @@ export function DragonTigerPage(): React.JSX.Element {
           />
         ) : (
           <Table<LhbEvent>
+            sticky={{ offsetHeader: 0, getContainer: () => document.querySelector<HTMLElement>('.app-page-scroll') ?? window }}
             rowKey="id"
             columns={columns}
             dataSource={result.data?.items ?? []}
@@ -963,6 +960,15 @@ export function DragonTigerPage(): React.JSX.Element {
           onClose={() => setSelected(null)}
           onHistory={history}
           watchlistAction={watchlistAction(selected, 'middle')}
+        />
+      ) : null}
+      {addWatchlistSeed !== null ? (
+        <WatchlistAddModal
+          key={addWatchlistSeed}
+          seed={addWatchlistSeed}
+          groups={personalWatchlist.data?.groups ?? []}
+          onClose={() => setAddWatchlistSeed(null)}
+          onSaved={() => setAddWatchlistSeed(null)}
         />
       ) : null}
     </main>

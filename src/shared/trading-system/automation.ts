@@ -163,3 +163,13 @@ export function runSystemProgram(raw: SystemProgram, rawSnapshot: ProgramSnapsho
     return result(held ? 'sell' : 'buy', held ? '全部出场条件成立' : '全部入场条件成立', held ? 0 : program.maxPositionPct);
   return result('hold', held ? '继续持有，出场条件未全部成立' : '保持空仓，入场条件未全部成立');
 }
+
+export const emptyProgram = (): SystemProgram => ({
+  schemaVersion: 1,
+  timeframe: '1d',
+  entry: [],
+  exit: [],
+  maxPositionPct: 0,
+  stopLossPct: 0,
+  takeProfitPct: 0,
+});

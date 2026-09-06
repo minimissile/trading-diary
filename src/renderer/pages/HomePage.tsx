@@ -310,7 +310,7 @@ export function HomePage(): React.JSX.Element {
           )}
         </CommandPanel>
 
-        <CommandPanel className="home-tools-panel" number="2." title="交易工作流" meta="常用入口">
+        <CommandPanel className="home-tools-panel" number="3." title="交易工作流" meta="常用入口">
           <div className="home-tools">
             {[
               {
@@ -320,7 +320,7 @@ export function HomePage(): React.JSX.Element {
                 icon: <ProjectOutlined />,
               },
               { title: '计划工作台', detail: '跟进等待入场与持仓中的计划', path: routePaths.plans, icon: <PlusOutlined /> },
-              { title: '交易日记', detail: '整理交易逻辑，完成待办复盘', path: routePaths.journal, icon: <ImportOutlined /> },
+              { title: `交易回合 · ${snapshot?.openEpisodeCount ?? 0} 个持仓中`, detail: `${snapshot?.pendingReviewCount ?? 0} 项待复盘 · 由交易流水自动生成`, path: routePaths.journal, state: { view: 'open' }, icon: <ImportOutlined /> },
               {
                 title: '交易规则',
                 detail: '执行前检查，持续完善交易纪律',
@@ -328,7 +328,7 @@ export function HomePage(): React.JSX.Element {
                 icon: <SafetyCertificateOutlined />,
               },
             ].map((item) => (
-              <button type="button" key={item.path} onClick={() => void navigate(item.path)}>
+              <button type="button" key={item.path} onClick={() => void navigate(item.path, { state: item.state })}>
                 {item.icon}
                 <span>
                   <strong>{item.title}</strong>
@@ -340,7 +340,7 @@ export function HomePage(): React.JSX.Element {
           </div>
         </CommandPanel>
 
-        <CommandPanel className="watch-panel" number="3." title="观察清单">
+        <CommandPanel className="watch-panel" number="4." title="观察清单">
           {lofPreview.length > 0 ? (
             <div className="lof-home-preview">
               <div className="lof-home-preview__head">
@@ -410,6 +410,26 @@ export function HomePage(): React.JSX.Element {
             <button type="button" onClick={() => setNewPlanOpen(true)}>
               新建计划 <PlusOutlined />
             </button>
+          </div>
+        </CommandPanel>
+        <CommandPanel className="episodes-panel" number="2." title="交易回合" meta={`${snapshot?.openEpisodeCount ?? 0} 个持仓中`}>
+          <p className="dialog-intro">录入交易流水 → 自动汇总买卖 → 清仓后复盘</p>
+          <div className="home-tools">
+            {(snapshot?.openEpisodes ?? []).map((episode) => (
+              <button type="button" key={episode.id} onClick={() => void navigate(routePaths.journal, { state: { view: 'open' } })}>
+                <ProjectOutlined />
+                <span>
+                  <strong>{episode.title}</strong>
+                  <small>{episode.netQuantity} 股/份 · {episode.executions.length} 笔成交{episode.origin === 'legacy' ? ' · 历史记录待核对' : ''}</small>
+                </span>
+                <RightOutlined />
+              </button>
+            ))}
+            {!snapshot?.openEpisodeCount ? <p>暂无持仓中的回合，记录买入后自动生成。</p> : null}
+          </div>
+          <div className="watch-footer">
+            <button type="button" onClick={() => void navigate(routePaths.journal, { state: { view: 'pending' } })}>查看待复盘 <RightOutlined /></button>
+            <button type="button" onClick={() => void navigate(routePaths.journal, { state: { openExecution: true } })}>录入交易 <PlusOutlined /></button>
           </div>
         </CommandPanel>
       </div>

@@ -1,4 +1,5 @@
-import { app, ipcMain, safeStorage } from 'electron';
+import { getAppDataPath } from '../../app-data';
+import { ipcMain, safeStorage } from 'electron';
 import { AiSelectionStore } from '../../../service/strategy/ai-selection-store';
 import { ipcChannels } from '../../../shared/ipc-channels';
 import type { AiSelectionQuery, AiSelectionSettings, SelectionPlatform } from '../../../shared/strategy/ai-selection';
@@ -9,7 +10,7 @@ export function registerAiSelectionHandlers({ window }: IpcHandlerContext): void
   // Keep encrypted credentials in the main process; never return them to the renderer.
   let store: AiSelectionStore | undefined;
   const getStore = (): AiSelectionStore =>
-    (store ??= new AiSelectionStore(app.getPath('userData'), {
+    (store ??= new AiSelectionStore(getAppDataPath(), {
       available: () =>
         safeStorage.isEncryptionAvailable() &&
         (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),

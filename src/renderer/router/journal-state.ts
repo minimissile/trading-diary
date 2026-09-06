@@ -15,6 +15,7 @@ export interface JournalReviewDraft {
 }
 
 export interface JournalLocationState {
+  view?: 'reviews' | 'pending' | 'open';
   planId?: string;
   episodeId?: string;
   openReview?: boolean;

@@ -1,5 +1,5 @@
-import { ProgramEditor, emptyProgram } from './ProgramEditor';
-import { systemKindLabels } from '../../../shared/trading-system/automation';
+import { ProgramEditor } from './ProgramEditor';
+import { emptyProgram, systemKindLabels } from '../../../shared/trading-system/automation';
 import { useState } from 'react';
 import { Alert, App, Button, Collapse, Form, Image, Input, Modal, Select, Space, Tag } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
@@ -216,6 +216,9 @@ export function SystemEditor({
               />
             </Form.Item>
           </div>
+          {definition.kind === 'programmatic' ? (
+            <Alert type="info" title="下方文字用于说明与复盘；信号只按上方程序化规则计算。" />
+          ) : null}
           <Form.Item label="策略简介">
             <Input.TextArea
               value={definition.description}

@@ -1,3 +1,4 @@
+import type { InstrumentVenue } from '../market/venues';
 import type { TradeDirection } from '../api.types';
 
 export type ExecutionSide = 'buy' | 'sell';
@@ -6,6 +7,8 @@ export type ExecutionSource = 'manual' | 'csv' | 'plan' | 'sip' | 'ai_import';
 
 /** 单条成交事实。 */
 export interface Execution {
+  /** 实际买入扣款总额（含手续费）。 */
+  cashOutflow?: number;
   id: string;
   episodeId: string;
   accountId: string;
@@ -23,7 +26,7 @@ export interface Execution {
 /** 交易回合聚合视图（含自动计算的盈亏口径）。 */
 export interface TradeEpisodeView {
   origin?: 'ledger' | 'legacy';
-  venue?: import('../market/venues').InstrumentVenue;
+  venue?: InstrumentVenue;
   id: string;
   accountId: string;
   symbol: string;

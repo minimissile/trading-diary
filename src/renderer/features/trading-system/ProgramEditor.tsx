@@ -8,15 +8,6 @@ import {
 } from '../../../shared/trading-system/automation';
 
 const metricOptions = Object.entries(metricLabels).map(([value, label]) => ({ value, label }));
-export const emptyProgram = (): SystemProgram => ({
-  schemaVersion: 1,
-  timeframe: '1d',
-  entry: [],
-  exit: [],
-  maxPositionPct: 0,
-  stopLossPct: 0,
-  takeProfitPct: 0,
-});
 export function ProgramEditor({
   program,
   onChange,

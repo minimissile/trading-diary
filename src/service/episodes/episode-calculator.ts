@@ -2,6 +2,7 @@ import type { ExecutionSide, TradeEpisodeStatus } from '../../shared/episodes/ty
 import type { TradeDirection } from '../../shared/api.types';
 
 export interface ExecutionMetricsInput {
+  cashOutflow?: number;
   side: ExecutionSide;
   quantity: number;
   price: number;
@@ -57,10 +58,11 @@ export function computeEpisodeMetrics(
         netQuantity = 0;
         openCost = 0;
       }
-      openCost += delta * execution.price + execution.fees;
+      const entryCost = execution.cashOutflow ?? delta * execution.price + execution.fees;
+      openCost += entryCost;
       netQuantity += delta;
       buyQty += delta;
-      buyNotional += delta * execution.price;
+      buyNotional += entryCost - execution.fees;
       continue;
     }
 

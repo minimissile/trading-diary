@@ -1,3 +1,5 @@
+import type { InstrumentVenue } from '../../shared/market/venues';
+import { classifyExchangeCode } from '../market/eastmoney/symbols';
 import { PortfolioDatabase } from '../portfolio/portfolio-database';
 import { isAllAccountsId } from '../../shared/accounts/constants';
 import { parseInstrumentInput } from '../../shared/market/instrument-id';
@@ -28,6 +30,7 @@ function fromScaledInteger(value: number, scale: number): number {
 }
 
 interface EpisodeRow {
+  venue: InstrumentVenue;
   id: string;
   account_id: string;
   symbol: string;
@@ -102,7 +105,8 @@ export class EpisodeDatabase {
         .get(accountId, ref.symbol, ref.venue, input.side, toScaledInteger(input.quantity, QUANTITY_SCALE),
           toScaledInteger(input.price, PRICE_SCALE), input.tradeAt);
       if (duplicate) throw new Error('该成交已存在，请勿重复录入');
-      const entry = portfolio.addLedgerEntry({ ...input, accountId, symbol: ref.symbol, venue: ref.venue, kind });
+      const entry = portfolio.addLedgerEntry({ ...input, accountId, symbol: ref.symbol, venue: ref.venue,
+        kind: kind ?? classifyExchangeCode(ref.symbol) });
       const episode = this.listEpisodes(accountId).find((item) => item.origin === 'ledger' &&
         item.executions.some((execution) => execution.id === entry.id));
       if (!episode) throw new Error('无法归入回合，请检查成交时间与历史买卖顺序');
@@ -142,6 +146,7 @@ export class EpisodeDatabase {
 
     return {
       id: row.id,
+      venue: row.venue,
       accountId: row.account_id,
       symbol: row.symbol,
       direction: row.direction,

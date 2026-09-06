@@ -166,6 +166,14 @@ const desktopApi: DesktopApi = {
     getDetail: (input) => ipcRenderer.invoke(ipcChannels.longhubangDetail, input),
   },
   stockStrategy: {
+    marketCache: {
+      getState: () => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'state', params: {} }),
+      sync: () => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'sync', params: {} }),
+      scan: (params) => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'scan', params }),
+      backtest: (params) => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'backtest', params }),
+      cancel: () => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'cancel', params: {} }),
+      clear: () => ipcRenderer.invoke(ipcChannels.marketCache, { method: 'clear', params: {} }),
+    },
     lateSession: {
       getState: () => ipcRenderer.invoke(ipcChannels.lateSessionState),
       saveSettings: (input) => ipcRenderer.invoke(ipcChannels.lateSessionSave, input),

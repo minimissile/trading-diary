@@ -894,13 +894,28 @@ export const migrations: readonly Migration[] = [
     `,
   },
   {
-    version: 32,
+    version: 33,
     name: 'ledger_episode_projection',
     sql: `
       CREATE TABLE ledger_episode_projection (
         episode_id TEXT PRIMARY KEY REFERENCES trade_episodes(id),
         anchor_id TEXT UNIQUE,
         fingerprint TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE ledger_episode_members (
+        ledger_id TEXT PRIMARY KEY REFERENCES portfolio_ledger(id) ON DELETE CASCADE,
+        episode_id TEXT NOT NULL REFERENCES trade_episodes(id)
+      ) STRICT;
+    `,
+  },
+  {
+    version: 34,
+    name: 'repair_ledger_episode_members',
+    sql: `
+      -- 早期第 33 号迁移只创建了 projection；已升级的数据库不会重跑它。
+      CREATE TABLE IF NOT EXISTS ledger_episode_members (
+        ledger_id TEXT PRIMARY KEY REFERENCES portfolio_ledger(id) ON DELETE CASCADE,
+        episode_id TEXT NOT NULL REFERENCES trade_episodes(id)
       ) STRICT;
     `,
   },

@@ -1,4 +1,6 @@
 import { app, BrowserWindow, protocol } from 'electron';
+import { mkdirSync } from 'node:fs';
+import { getAppDataPath } from './app-data';
 import { applyAppBranding, applyDockBranding } from './app-branding';
 import { registerIpcHandlers } from './ipc';
 import { registerProtocolHandlers } from './protocols';
@@ -29,6 +31,13 @@ protocol.registerSchemesAsPrivileged([
 
 applyAppBranding();
 
+// 仅隔离 Electron 运行目录和单实例锁，业务数据库始终共用。
+if (!app.isPackaged) {
+  const developmentDataPath = `${getAppDataPath()}-dev`;
+  mkdirSync(developmentDataPath, { recursive: true });
+  app.setPath('userData', developmentDataPath);
+}
+
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
 
@@ -43,7 +52,7 @@ async function bootstrap(): Promise<void> {
   app.setAppUserModelId('com.tradingdiary.desktop');
   applyDockBranding();
 
-  await service.start(app.getPath('userData'));
+  await service.start(getAppDataPath());
   disposeProtocols = registerProtocolHandlers(service);
 
   mainWindow = createMainWindow();
@@ -65,6 +74,11 @@ if (import.meta.hot) {
 
 app.on('second-instance', () => {
   if (!mainWindow) return;
+  if (mainWindow.isDestroyed()) {
+    mainWindow = createMainWindow();
+    reregisterIpcHandlers();
+    return;
+  }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.focus();
 });

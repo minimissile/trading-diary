@@ -89,6 +89,9 @@ export function DragonTigerDetailDrawer({
       rootStyle={{ top: 'var(--window-titlebar-height, 0px)' }}
       extra={
         <Space>
+          <Button icon={<HistoryOutlined />} onClick={() => onHistory(current)}>
+            查看该股历史上榜
+          </Button>
           {watchlistAction}
           <Button icon={<ReloadOutlined />} onClick={reload} loading={detail.isFetching}>
             刷新
@@ -173,9 +176,6 @@ export function DragonTigerDetailDrawer({
           ))}
           <div className="lhb-detail-footer">
             <span>来源：东方财富 · 更新于 {new Date(detail.data.fetchedAt).toLocaleString('zh-CN')}</span>
-            <Button icon={<HistoryOutlined />} onClick={() => onHistory(current)}>
-              查看该股历史上榜
-            </Button>
           </div>
         </>
       ) : null}

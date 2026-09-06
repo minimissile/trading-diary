@@ -1,0 +1,104 @@
+.market-cache-workspace {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+.market-cache-workspace h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.market-cache-workspace .stock-strategy-section-heading {
+  flex-wrap: wrap;
+}
+.market-cache-workspace .ui-cell-secondary {
+  display: block;
+}
+.market-cache-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0 16px;
+}
+.market-cache-metric {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.market-cache-metric > span,
+.market-cache-caption {
+  color: var(--ui-secondary-text);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.market-cache-metric > strong {
+  font-size: 24px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.market-cache-metric > small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.market-cache-job {
+  padding: 14px;
+  margin: 16px 0;
+  background: var(--ui-inset);
+  border: 1px solid var(--ui-line);
+}
+.market-cache-scan-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) 160px;
+  gap: 16px;
+  margin-top: 20px;
+}
+.market-cache-backtest-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 16px;
+  margin-top: 20px;
+}
+.market-cache-workspace .ant-input-number,
+.market-cache-workspace .ant-picker {
+  width: 100%;
+}
+.market-cache-candidates,
+.market-cache-report,
+.market-cache-backtest {
+  min-width: 0;
+}
+.market-cache-backtest {
+  margin-top: 22px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-line);
+}
+.market-cache-backtest > .stock-strategy-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+.market-cache-backtest > .stock-strategy-actions > span {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .market-cache-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .market-cache-scan-form {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .market-cache-metric > strong {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .market-cache-workspace .ant-progress-bg,
+  .market-cache-workspace .ant-progress-bg::after {
+    animation: none;
+    transition: none;
+  }
+}

@@ -10,6 +10,7 @@ import { registerLofArbitrageHandlers } from './handlers/lof-arbitrage.handlers'
 import { registerMarketHandlers } from './handlers/market.handlers';
 import { registerLonghubangHandlers } from './handlers/longhubang.handlers';
 import { registerStockStrategyHandlers } from './handlers/stock-strategy.handlers';
+import { registerMarketCacheHandlers } from './handlers/market-cache.handlers';
 import { registerQuantResearchHandlers } from './handlers/quant-research.handlers';
 import { registerPortfolioHandlers } from './handlers/portfolio.handlers';
 import { registerSettingsHandlers } from './handlers/settings.handlers';
@@ -31,6 +32,7 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
   registerMarketHandlers(context);
   registerLonghubangHandlers(context);
   registerStockStrategyHandlers(context);
+  const disposeMarketCache = registerMarketCacheHandlers(window);
   registerQuantResearchHandlers(context);
   registerPortfolioHandlers(context);
   registerTradeSnapshotHandlers(context);
@@ -73,6 +75,7 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
   });
 
   return () => {
+    disposeMarketCache();
     clearInterval(sipScanTimer);
     clearInterval(lofPollTimer);
     unsubscribeUpdater();

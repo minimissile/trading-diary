@@ -1,5 +1,6 @@
 import type { AiSelectionApi, SelectionPlatform } from './ai-selection';
 import type { LateSessionApi } from './late-session';
+import type { MarketCacheApi } from '../market-cache/types';
 
 export type StockStrategyId = 'momentum' | 'breakout' | 'pullback' | 'ma-volume' | 'high-tight-flag';
 export type StrategyPoolId = 'personal' | 'research' | 'custom';
@@ -123,6 +124,7 @@ export interface StockStrategyMethods {
   'stockStrategy.backtest': { params: StockBacktestInput; result: StockBacktestResult };
 }
 export interface StockStrategyApi {
+  marketCache: MarketCacheApi;
   lateSession: LateSessionApi;
   aiSelection: AiSelectionApi;
   getState: () => Promise<StockStrategyState>;

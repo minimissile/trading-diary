@@ -1,3 +1,5 @@
+import { WatchlistAddModal } from '../components/watchlist/WatchlistAddModal';
+import { usePersonalWatchlistQuery } from '../lib/queries/useWatchlistQueries';
 import { useChartSourceState } from '../hooks/useChartSourceState';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +21,7 @@ import { stockStrategySettingsSchema } from '../../shared/schemas/requests/stock
 import { StrategyEquityChart } from '../components/trading/StrategyEquityChart';
 import { AiStockSelection } from '../components/trading/AiStockSelection';
 import { LateSessionStrategy } from '../components/trading/LateSessionStrategy';
+import { MarketCacheWorkspace } from '../components/trading/MarketCacheWorkspace';
 import { SELECTION_PLATFORMS } from '../../shared/strategy/ai-selection';
 import { ValueDisplay } from '../lib/trading-format';
 import '../styles/stock-strategy.css';
@@ -59,6 +62,8 @@ export function StockStrategyPage(): React.JSX.Element {
 }
 
 function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.JSX.Element {
+  const [addWatchlistSeed, setAddWatchlistSeed] = useState<string | null>(null);
+  const personalWatchlist = usePersonalWatchlistQuery();
   const { message } = App.useApp();
   const client = useQueryClient();
   const [active, setActive] = useState(initial.settings);
@@ -114,14 +119,6 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
       setBacktest(result);
       void client.invalidateQueries({ queryKey: stateKey });
     },
-  });
-  const add = useMutation({
-    mutationFn: (symbol: string) => window.desktop.watchlist.add({ symbol }),
-    onSuccess: (result) => {
-      void message.success(result.alreadyExists ? '已在我的自选中' : '已加入我的自选');
-      void client.invalidateQueries({ queryKey: ['watchlist'] });
-    },
-    onError: (error) => void message.error(error.message),
   });
   const editedSettings = { ...draft, symbols: symbols.split(/[\s,，;；]+/u).filter(Boolean) };
   const dirty = JSON.stringify(editedSettings) !== JSON.stringify(active);
@@ -181,7 +178,7 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
       key: 'action',
       width: 110,
       render: (_, row) => (
-        <Button size="small" loading={add.isPending && add.variables === row.symbol} onClick={() => add.mutate(row.symbol)}>
+        <Button size="small" disabled={personalWatchlist.isPending || personalWatchlist.isError} onClick={() => setAddWatchlistSeed(row.symbol)}>
           加入自选
         </Button>
       ),
@@ -530,27 +527,39 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
     </div>
   );
   return (
-    <Tabs
-      activeKey={selectionTab}
-      onChange={setSelectionTab}
-      items={[
-        {
-          key: 'manual',
-          label: '手动策略选股',
-          children: (
-            <Tabs
-              activeKey={manualTab}
-              onChange={setManualTab}
-              items={[
-                { key: 'daily', label: '日线策略', children: manualSelection },
-                { key: 'late', label: '尾盘放量突破', children: <LateSessionStrategy sourceSettings={active} /> },
-              ]}
-            />
-          ),
-        },
-        { key: 'ai', label: 'AI 智能选股', children: aiSelection },
-      ]}
-    />
+    <>
+      <Tabs
+        activeKey={selectionTab}
+        onChange={setSelectionTab}
+        items={[
+          {
+            key: 'manual',
+            label: '手动策略选股',
+            children: (
+              <Tabs
+                activeKey={manualTab}
+                onChange={setManualTab}
+                items={[
+                  { key: 'daily', label: '日线策略', children: manualSelection },
+                  { key: 'late', label: '尾盘放量突破', children: <LateSessionStrategy sourceSettings={active} /> },
+                ]}
+              />
+            ),
+          },
+          { key: 'ai', label: 'AI 智能选股', children: aiSelection },
+          { key: 'market', label: '全市场选股', children: selectionTab === 'market' ? <MarketCacheWorkspace /> : null },
+        ]}
+      />
+      {addWatchlistSeed !== null ? (
+        <WatchlistAddModal
+          key={addWatchlistSeed}
+          seed={addWatchlistSeed}
+          groups={personalWatchlist.data?.groups ?? []}
+          onClose={() => setAddWatchlistSeed(null)}
+          onSaved={() => setAddWatchlistSeed(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

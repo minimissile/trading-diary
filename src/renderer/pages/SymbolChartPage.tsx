@@ -21,7 +21,7 @@ import { TradingChart } from '../components/chart/TradingChart';
 import { ChartInstrumentDetail } from '../components/chart/ChartInstrumentDetail';
 import { IntradayChart } from '../components/chart/IntradayChart';
 import { ChartAlertModal } from '../components/chart/ChartAlertModal';
-import { useWatchlistAction } from '../components/watchlist/watchlist-utils';
+import { WatchlistAddModal } from '../components/watchlist/WatchlistAddModal';
 import { usePersonalWatchlistQuery } from '../lib/queries/useWatchlistQueries';
 import { resolveChartIndicators } from '../lib/chart/chart-indicators';
 import { chartBarsQueryOptions } from '../lib/chart/chart-data';
@@ -65,7 +65,7 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const personalWatchlist = usePersonalWatchlistQuery();
-  const { busy: addingWatchlist, run: runWatchlistAction } = useWatchlistAction();
+  const [addWatchlistSeed, setAddWatchlistSeed] = useState<string | null>(null);
   const { symbol: symbolParam } = useParams();
   const requestedSymbol = parsePositionChartSymbol(symbolParam);
   const symbol = session
@@ -319,15 +319,10 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
             size="small"
             type="text"
             icon={inWatchlist ? <StarFilled /> : <StarOutlined />}
-            loading={addingWatchlist}
-            disabled={!instrument || isOtcFund || personalWatchlist.isPending || inWatchlist}
+            disabled={!instrument || isOtcFund || personalWatchlist.isPending || personalWatchlist.isError || inWatchlist}
             title={isOtcFund ? '自选股暂不支持场外基金' : inWatchlist ? '已加入我的自选' : '将当前标的加入我的自选'}
             onClick={() => {
-              if (!instrument || inWatchlist || addingWatchlist) return;
-              void runWatchlistAction(
-                () => window.desktop.watchlist.add({ symbol: marketLookupKey(instrument) }),
-                '已加入我的自选',
-              );
+              if (instrument) setAddWatchlistSeed(marketLookupKey(instrument));
             }}
           >
             {inWatchlist ? '已在自选' : '加入自选'}
@@ -474,6 +469,15 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
           {historyDay ? <IntradayChart key={`${historyDay.symbol}:${historyDay.date}`} {...historyDay} /> : null}
         </div>
       </Modal>
+      {addWatchlistSeed !== null ? (
+        <WatchlistAddModal
+          key={addWatchlistSeed}
+          seed={addWatchlistSeed}
+          groups={personalWatchlist.data?.groups ?? []}
+          onClose={() => setAddWatchlistSeed(null)}
+          onSaved={() => setAddWatchlistSeed(null)}
+        />
+      ) : null}
     </main>
   );
 }

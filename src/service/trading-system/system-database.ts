@@ -123,6 +123,8 @@ export class TradingSystemDatabase {
       const old = input.id ? this.get(input.id) : null;
       if (input.definition.sourceVersionId) {
         const source = this.version(input.definition.sourceVersionId);
+        if (!old && this.get(source.systemId).currentVersionId !== source.id)
+          throw new Error('来源策略已更新，请重新分析当前版本');
         if (source.definition.kind === 'programmatic' || source.systemId === old?.id)
           throw new Error('升级来源必须是另一套经验策略的版本');
       }
@@ -174,7 +176,13 @@ export class TradingSystemDatabase {
         `SELECT e.rowid AS sequence, e.*, t.plan_id, t.review_id FROM executions e JOIN trade_episodes t ON t.id=e.episode_id`,
       )
       .all() as unknown as TradeRow[];
-    const ledger = this.db.prepare('SELECT rowid AS sequence, * FROM portfolio_ledger').all() as unknown as TradeRow[];
+    const ledger = this.db
+      .prepare(
+        `SELECT l.rowid AS sequence, l.*, m.episode_id, t.review_id
+        FROM portfolio_ledger l LEFT JOIN ledger_episode_members m ON m.ledger_id = l.id
+        LEFT JOIN trade_episodes t ON t.id = m.episode_id`,
+      )
+      .all() as unknown as TradeRow[];
     const map = (row: TradeRow, sourceTable: 'ledger' | 'execution'): StrategyTrade => {
       const venue = row.venue ?? parseInstrumentInput(row.symbol, { kind: row.kind ?? 'stock' }).venue;
       return {
@@ -204,7 +212,7 @@ export class TradingSystemDatabase {
     };
     const ledgerTrades = ledger.map((row) => {
       const linked = executions.find((e) => merged.get(e.id) === row.id);
-      return map({ ...row, episode_id: linked?.episode_id, review_id: linked?.review_id }, 'ledger');
+      return map({ ...row, episode_id: row.episode_id ?? linked?.episode_id, review_id: row.review_id ?? linked?.review_id }, 'ledger');
     });
     const independent = executions.filter((e) => !merged.has(e.id)).map((e) => map(e, 'execution'));
     const duplicates: SystemSnapshot['duplicates'] = [];

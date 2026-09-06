@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import type {
   LhbDetail,
   LhbDetailInput,
@@ -293,7 +294,8 @@ export class LonghubangService {
   }
 
   async query(raw: LhbQueryInput): Promise<LhbQueryResult> {
-    const input = lhbQuerySchema.parse(raw);
+    const earliestDate = dayjs(this.now()).subtract(1, 'year').format('YYYY-MM-DD');
+    const input = lhbQuerySchema.parse({ ...raw, startDate: raw.startDate < earliestDate ? earliestDate : raw.startDate });
     const { startDate, endDate, symbol } = input;
     const securityType = input.securityType ?? 'stock';
     const withInstitution =
@@ -317,8 +319,9 @@ export class LonghubangService {
       },
       (events) => (!events.length ? 5 * MINUTE : this.now() - Date.parse(endDate) > 7 * DAY ? 30 * DAY : 15 * MINUTE),
     );
-    const matching = filterLhbEvents(data, input);
-    const stocks = summarizeLhbStocks(matching, input, data);
+    const recentData = data.filter((event) => event.date >= startDate && event.date <= endDate);
+    const matching = filterLhbEvents(recentData, input);
+    const stocks = summarizeLhbStocks(matching, input, recentData);
     const keys = new Set(stocks.map((row) => row.key));
     const filtered = matching.filter((event) => keys.has(securityKey(event)));
     if (input.sort === 'appearances' || input.sort === 'intervalNet') {
@@ -340,8 +343,8 @@ export class LonghubangService {
       stocks: stocks.slice((page - 1) * pageSize, page * pageSize),
       total,
       facets: {
-        boards: [...new Set(data.map((row) => row.board).filter(Boolean))].sort(),
-        reasons: [...new Map(data.map((row) => [row.reasonCode, { code: row.reasonCode, text: row.reason }])).values()],
+        boards: [...new Set(recentData.map((row) => row.board).filter(Boolean))].sort(),
+        reasons: [...new Map(recentData.map((row) => [row.reasonCode, { code: row.reasonCode, text: row.reason }])).values()],
       },
       page,
       pageSize,

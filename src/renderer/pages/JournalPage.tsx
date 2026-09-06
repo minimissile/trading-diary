@@ -65,11 +65,11 @@ export function JournalPage(): React.JSX.Element {
   const requestedOpenReview = state?.openReview ?? false;
   const requestedOpenExecution = state?.openExecution ?? false;
 
-  const [view, setView] = useState<'reviews' | 'pending' | 'open'>('reviews');
+  const [view, setView] = useState<'reviews' | 'pending' | 'open'>(state?.view ?? 'reviews');
   const [reviewQuery, setReviewQuery] = useState('');
   const [executionOpen, setExecutionOpen] = useState(requestedOpenExecution);
   const [reviewOpen, setReviewOpen] = useState(
-    Boolean(requestedPlanId || requestedEpisodeId || requestedReviewDraft || requestedOpenReview),
+    Boolean(!requestedOpenExecution && (requestedPlanId || requestedEpisodeId || requestedReviewDraft || requestedOpenReview)),
   );
   const [initialPlanId, setInitialPlanId] = useState<string | null>(requestedPlanId);
   const [initialEpisodeId, setInitialEpisodeId] = useState<string | null>(requestedEpisodeId);
@@ -84,10 +84,11 @@ export function JournalPage(): React.JSX.Element {
   }, [refetchEpisodes, refetchReviews]);
 
   useEffect(() => {
-    if (!state?.reviewDraft && !state?.openReview && !state?.openExecution && !state?.episodeId && !state?.planId) return;
+    if (!state?.view && !state?.reviewDraft && !state?.openReview && !state?.openExecution && !state?.episodeId && !state?.planId) return;
     // Consume the router command once before clearing location.state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInitialReviewDraft(state.reviewDraft ?? null);
+    if (state.view) setView(state.view);
     setInitialPlanId(state.planId ?? null);
     setInitialEpisodeId(state.episodeId ?? null);
     if (state.openExecution) setExecutionOpen(true);
@@ -213,6 +214,7 @@ export function JournalPage(): React.JSX.Element {
                       <div>
                         <span className="symbol-label">{episode.symbol}</span>
                         <h3>{episode.title}</h3>
+                        {episode.origin === 'legacy' ? <Tag>历史成交记录</Tag> : null}
                       </div>
                       <Tag color="green">持仓中 · {episode.netQuantity}</Tag>
                     </div>
@@ -234,7 +236,9 @@ export function JournalPage(): React.JSX.Element {
                       <summary>成交明细 · {episode.executions.length} 笔</summary>
                       <EpisodeTimeline executions={episode.executions} />
                     </details>
-                    <Button onClick={() => setExecutionOpen(true)}>继续录入</Button>
+                    {episode.origin === 'legacy' ? (
+                      <p className="dialog-intro">历史回合已保留，尚未完整匹配持仓流水；请在持仓中心核对流水后继续交易。</p>
+                    ) : <Button onClick={() => setExecutionOpen(true)}>继续录入</Button>}
                   </article>
                 ))}
               </div>
@@ -254,6 +258,7 @@ export function JournalPage(): React.JSX.Element {
                       <div>
                         <span className="symbol-label">{episode.symbol}</span>
                         <h3>{episode.title}</h3>
+                        {episode.origin === 'legacy' ? <Tag>历史成交记录</Tag> : null}
                       </div>
                       <Tag color="orange">待复盘</Tag>
                     </div>

@@ -1,4 +1,5 @@
 export const ipcChannels = {
+  marketCache: 'desktop:market-cache:command',
   tradingSystemAnalyzeAutomation: 'desktop:trading-system:analyze-automation',
   tradingSystemSnapshot: 'desktop:trading-system:snapshot',
   tradingSystemSave: 'desktop:trading-system:save',

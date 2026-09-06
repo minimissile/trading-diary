@@ -11,6 +11,7 @@ import { emptyAllocation, splitFees, summarizeStrategy } from '../src/shared/tra
 import type { SystemDefinition, SystemEvaluation } from '../src/shared/trading-system/types';
 import { serviceRequestSchema } from '../src/shared/service.schemas';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 
 const definition: SystemDefinition = {
   name: '突破',
@@ -77,12 +78,30 @@ describe('交易策略版本与真实成交', () => {
   });
   it('拆分买入成本、卖出金额和手续费分别以分为单位守恒', () => {
     const { db, v } = setup();
-    const versions = [v, ...['第二策略', '第三策略'].map(name => db.tradingSystems.save({
-      definition: { ...definition, name }, changeReason: '测试分配', status: 'active',
-    }).currentVersionId)];
-    for (const [side, price, date] of [['buy', 0.015, day(1)], ['sell', 0.025, day(2)]] as const) {
-      db.portfolio.addLedgerEntry({ symbol: '600519', side, price, quantity: 3, fees: 0.01, tradeAt: date,
-        strategyAllocations: versions.map(id => emptyAllocation(1, id)) });
+    const versions = [
+      v,
+      ...['第二策略', '第三策略'].map(
+        (name) =>
+          db.tradingSystems.save({
+            definition: { ...definition, name },
+            changeReason: '测试分配',
+            status: 'active',
+          }).currentVersionId,
+      ),
+    ];
+    for (const [side, price, date] of [
+      ['buy', 0.015, day(1)],
+      ['sell', 0.025, day(2)],
+    ] as const) {
+      db.portfolio.addLedgerEntry({
+        symbol: '600519',
+        side,
+        price,
+        quantity: 3,
+        fees: 0.01,
+        tradeAt: date,
+        strategyAllocations: versions.map((id) => emptyAllocation(1, id)),
+      });
     }
     const snapshot = db.tradingSystems.snapshot();
     expect(snapshot.rounds).toHaveLength(3);
@@ -94,8 +113,14 @@ describe('交易策略版本与真实成交', () => {
     trade(db, 'buy', 1, 100, 10, v);
     trade(db, 'sell', 2);
     const round = db.tradingSystems.snapshot().rounds[0]!;
-    const usd = { ...round, id: 'us-round', venue: 'US', accountId: 'us-account', realizedPnl: 400,
-      fills: round.fills.map(f => ({ ...f, realizedPnl: f.side === 'sell' ? 400 : 0 })) };
+    const usd = {
+      ...round,
+      id: 'us-round',
+      venue: 'US',
+      accountId: 'us-account',
+      realizedPnl: 400,
+      fills: round.fills.map((f) => ({ ...f, realizedPnl: f.side === 'sell' ? 400 : 0 })),
+    };
     expect(summarizeStrategy([round, usd], { currency: 'CNY' }).realizedPnl).toBe(198);
     expect(summarizeStrategy([round, usd], { currency: 'USD', accountId: 'us-account' }).realizedPnl).toBe(400);
     expect(summarizeStrategy([round, usd], { versionId: randomUUID() }).closedCount).toBe(0);
@@ -264,7 +289,25 @@ describe('交易策略版本与真实成交', () => {
   it('跨来源疑似重复先待核对，确认后只统计一次', () => {
     const { db } = setup();
     const ledger = trade(db, 'buy', 1);
-    const ep = db.episodes.addExecution({ symbol: '600519', side: 'buy', quantity: 100, price: 10, fees: 1, tradeAt: day(1) });
+    // 新入口已统一写流水；直接构造升级前的旧数据来验证历史来源核对。
+    const ep = { id: randomUUID(), executions: [{ id: randomUUID() }] };
+    const raw = new DatabaseSync(path.join(resources.find((item) => item.db === db)!.dir, 'app.sqlite'));
+    try {
+      raw
+        .prepare(
+          `INSERT INTO trade_episodes (id, account_id, symbol, direction, status, title, opened_at, created_at, updated_at)
+        VALUES (?, ?, '600519', 'long', 'open', '旧成交回合', ?, ?, ?)`,
+        )
+        .run(ep.id, ledger.accountId, day(1), day(1), day(1));
+      raw
+        .prepare(
+          `INSERT INTO executions (id, episode_id, account_id, symbol, side, quantity_micros, price_micros,
+        fees_cents, trade_at, note, source, created_at) VALUES (?, ?, ?, '600519', 'buy', 1000000, 100000, 100, ?, '', 'manual', ?)`,
+        )
+        .run(ep.executions[0]!.id, ep.id, ledger.accountId, day(1), day(1));
+    } finally {
+      raw.close();
+    }
     let snap = db.tradingSystems.snapshot();
     expect(snap.duplicates).toHaveLength(1);
     expect(snap.rounds).toHaveLength(0);

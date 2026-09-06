@@ -217,6 +217,7 @@ export interface WorkspaceSnapshot {
   triggeredAlertCount: number;
   pendingReviewCount: number;
   openEpisodeCount: number;
+  openEpisodes?: TradeEpisodeView[];
   reviewedTradeCount: number;
   totalPnl: number;
   averageExecutionScore: number | null;

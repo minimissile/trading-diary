@@ -36,7 +36,11 @@ export async function invalidatePortfolio(accountId?: string, year?: number): Pr
 }
 
 export async function invalidatePortfolioDashboard(accountId: string, year = new Date().getFullYear()): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.dashboard(accountId, year) });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.dashboard(accountId, year) }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.workspace.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.episodes.all }),
+  ]);
 }
 
 export async function invalidateSip(): Promise<void> {

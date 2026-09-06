@@ -1,7 +1,8 @@
+import { getAppDataPath } from './app-data';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, net, protocol } from 'electron';
+import { net, protocol } from 'electron';
 import { resolveBrokerIcon } from './broker-icon-cache';
 import type { ServiceHost } from './service-host';
 import type { AccountBroker } from '../shared/accounts/types';
@@ -52,7 +53,7 @@ export function registerProtocolHandlers(service: ServiceHost): () => void {
         const brokerId = url.pathname.replace(/^\//u, '') as AccountBroker;
         if (!brokerId) return responseStatus(404);
 
-        const icon = await resolveBrokerIcon(app.getPath('userData'), brokerId);
+        const icon = await resolveBrokerIcon(getAppDataPath(), brokerId);
         if (!icon) return responseStatus(404);
 
         return new Response(new Uint8Array(icon.body), {

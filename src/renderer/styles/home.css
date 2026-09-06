@@ -97,8 +97,8 @@
   color: var(--ui-accent);
 }
 .command-dashboard.command-home .command-grid {
-  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr);
-  grid-template-areas: 'queue queue' 'tools watch';
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: 'queue queue episodes' 'tools watch watch';
   gap: 16px;
 }
 .command-dashboard.command-home .command-grid > .command-panel {
@@ -107,6 +107,9 @@
 }
 .command-dashboard.command-home .command-grid > .queue-panel {
   grid-area: queue;
+}
+.command-dashboard.command-home .command-grid > .episodes-panel {
+  grid-area: episodes;
 }
 .command-dashboard.command-home .command-grid > .home-tools-panel {
   grid-area: tools;
@@ -312,16 +315,18 @@
   margin-bottom: 20px;
 }
 @media (max-width: 1100px) {
-  .command-dashboard.command-home .command-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'queue' 'tools' 'watch';
-  }
   .home-overview {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .home-overview-intro {
     grid-column: 1 / -1;
     padding-bottom: 8px;
+  }
+}
+@media (max-width: 900px) {
+  .command-dashboard.command-home .command-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'queue' 'episodes' 'tools' 'watch';
   }
 }
 @media (max-width: 680px) {

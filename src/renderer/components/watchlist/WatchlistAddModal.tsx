@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Alert, App, Button, Form, Modal, Select, Space, Switch } from 'antd';
 import type { MarketSearchHit } from '../../../shared/market/types';
 import type { PersonalWatchlistItem, WatchlistGroup } from '../../../shared/watchlist/personal';
-import { marketLookupKey } from '../../../shared/market/instrument-id';
-import { labelForVenue } from '../../../shared/market/venues';
+import { marketLookupKey, parseInstrumentInput } from '../../../shared/market/instrument-id';
+import { labelForVenue, marketScopeForVenue } from '../../../shared/market/venues';
 import { SymbolSearchInput } from '../trading/SymbolSearchInput';
 import { useWatchlistAction } from './watchlist-utils';
 
@@ -28,7 +28,13 @@ export function WatchlistAddModal({
   const { message } = App.useApp();
   const { busy, run } = useWatchlistAction();
   const [hit, setHit] = useState<MarketSearchHit | null>(null);
-  const [scope, setScope] = useState('CN_A');
+  const [scope, setScope] = useState(() => {
+    try {
+      return marketScopeForVenue(parseInstrumentInput(seed).venue);
+    } catch {
+      return 'CN_A';
+    }
+  });
 
   return (
     <Modal open title="添加自选" width={520} onCancel={onClose} footer={null} destroyOnHidden>

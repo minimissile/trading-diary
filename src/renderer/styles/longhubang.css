@@ -115,7 +115,15 @@
   margin: 12px 0;
 }
 .lhb-results {
-  overflow: hidden;
+  overflow: visible;
+}
+/* 公共表格外框的 overflow:hidden 会截断 sticky 与页面滚动容器的关联。 */
+.lhb-page .lhb-results .ant-table-wrapper {
+  overflow: visible;
+}
+.lhb-results .ant-table-sticky-holder {
+  /* 保留 Ant Design 按列数计算的层级，确保整行表头高于左右固定列。 */
+  background: var(--ui-panel);
 }
 .lhb-results-heading {
   padding: 20px 24px 16px;

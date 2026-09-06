@@ -50,6 +50,7 @@ export default defineConfig({
           'src/shared/service.types.ts',
           'src/shared/service.schemas.ts',
           'src/shared/schemas/**',
+          'src/shared/market-cache/**',
         ],
       },
     },

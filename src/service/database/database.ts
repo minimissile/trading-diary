@@ -635,9 +635,12 @@ export class AppDatabase {
     const alerts = this.listTradeAlerts();
     const reviews = this.listTradeReviews();
     const reviewedPlanIds = new Set(reviews.flatMap((review) => (review.planId ? [review.planId] : [])));
-    const pendingReviewPlans = plans.filter((plan) => plan.status === 'completed' && !reviewedPlanIds.has(plan.id));
-    const pendingReviewEpisodes = this.episodes.listPendingReview();
-    const openEpisodes = this.episodes.listEpisodes().filter((episode) => episode.status === 'open');
+    const episodes = this.episodes.listEpisodes();
+    const episodePlanIds = new Set(episodes.flatMap((episode) => episode.planId ? [episode.planId] : []));
+    const pendingReviewPlans = plans.filter((plan) => plan.status === 'completed' &&
+      !reviewedPlanIds.has(plan.id) && !episodePlanIds.has(plan.id));
+    const pendingReviewEpisodes = episodes.filter((episode) => episode.status === 'closed' && !episode.reviewId);
+    const openEpisodes = episodes.filter((episode) => episode.status === 'open');
     const activePlans = plans.filter((plan) => plan.status === 'watching' || plan.status === 'holding');
     const triggeredAlerts = alerts.filter((alert) => alert.status === 'triggered');
     const totalPnlCents = reviews.reduce((total, review) => total + toScaledInteger(review.pnl, MONEY_SCALE), 0);
@@ -648,6 +651,7 @@ export class AppDatabase {
       triggeredAlertCount: triggeredAlerts.length,
       pendingReviewCount: pendingReviewPlans.length + pendingReviewEpisodes.length,
       openEpisodeCount: openEpisodes.length,
+      openEpisodes: openEpisodes.slice(0, 6),
       reviewedTradeCount: reviews.length,
       totalPnl: fromScaledInteger(totalPnlCents, MONEY_SCALE),
       averageExecutionScore: reviews.length === 0 ? null : totalScore / reviews.length,
