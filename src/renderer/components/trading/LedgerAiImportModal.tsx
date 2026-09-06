@@ -1,9 +1,5 @@
-import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  EditOutlined,
-  PictureOutlined,
-} from '@ant-design/icons';
+import { SystemVersionSelect } from '../../features/trading-system/StrategyAllocationField';
+import { CheckCircleOutlined, CloseCircleOutlined, EditOutlined, PictureOutlined } from '@ant-design/icons';
 import { App, Button, Checkbox, Input, Modal, Segmented, Spin, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -111,13 +107,9 @@ interface LedgerAiImportModalProps {
 /**
  * 持仓 AI 识图导入弹窗，支持多图识别股票/基金买卖与定投扣款。
  */
-export function LedgerAiImportModal({
-  open,
-  defaultAccountId,
-  onClose,
-  onSaved,
-}: LedgerAiImportModalProps): React.JSX.Element {
+export function LedgerAiImportModal({ open, defaultAccountId, onClose, onSaved }: LedgerAiImportModalProps): React.JSX.Element {
   const { message } = App.useApp();
+  const [strategyVersionId, setStrategyVersionId] = useState<string | null>(null);
   const [step, setStep] = useState<ImportStep>(0);
   const [screenshots, setScreenshots] = useState<ScreenshotEntry[]>([]);
   const [recognized, setRecognized] = useState<LedgerAiRecognizeResult | null>(null);
@@ -138,10 +130,7 @@ export function LedgerAiImportModal({
     wasOpenRef.current = open;
   }, [defaultAccountId, open]);
 
-  const sipDeductionCount = useMemo(
-    () => records.filter((record) => record.recordKind === 'sip_deduction').length,
-    [records],
-  );
+  const sipDeductionCount = useMemo(() => records.filter((record) => record.recordKind === 'sip_deduction').length, [records]);
 
   const canRecognize = Boolean(accountId && screenshots.length > 0);
 
@@ -294,9 +283,7 @@ export function LedgerAiImportModal({
       const aiPreview = await runPreview(result.importAssetKind, result.records);
       if (aiPreview && aiPreview.sipReadyCount > 0) setImportSipDeductions(true);
       setStep(1);
-      void message.success(
-        `已识别 ${result.records.length} 条记录（${aiPreview?.tradeReadyCount ?? 0} 条买卖可导入）`,
-      );
+      void message.success(`已识别 ${result.records.length} 条记录（${aiPreview?.tradeReadyCount ?? 0} 条买卖可导入）`);
     } catch (reason) {
       void message.error(reason instanceof Error ? reason.message : 'AI 识别失败');
     } finally {
@@ -376,6 +363,7 @@ export function LedgerAiImportModal({
       );
 
       const result = await window.desktop.portfolio.commitLedgerAiImport({
+        strategyVersionId,
         accountId,
         records: recordsToCommit,
         importAssetKind: recognized?.importAssetKind ?? importAssetKind,
@@ -473,8 +461,7 @@ export function LedgerAiImportModal({
         dataIndex: 'side',
         width: 52,
         align: 'center',
-        render: (side: LedgerImportPreviewRow['side']) =>
-          side === 'buy' ? '买入' : side === 'sell' ? '卖出' : '—',
+        render: (side: LedgerImportPreviewRow['side']) => (side === 'buy' ? '买入' : side === 'sell' ? '卖出' : '—'),
       },
       {
         title: '日期',
@@ -669,6 +656,7 @@ export function LedgerAiImportModal({
           <label className="import-form-row">
             <span>导入账户</span>
             <AccountSelect value={accountId} onChange={setAccountId} placeholder="选择要写入流水的账户" />
+            <SystemVersionSelect value={strategyVersionId} onChange={setStrategyVersionId} />
           </label>
 
           <button

@@ -86,6 +86,7 @@ export class LedgerImportService {
           cashOutflow: resolved.kind === 'otc_fund' ? row.cashOutflow : null,
           tradeAt: row.tradeAt,
           source: 'ai_import',
+          strategyVersionId: input.strategyVersionId,
           note: channel === 'otc' ? 'AI识图导入（场外）' : 'AI识图导入（场内）',
         });
         imported += 1;

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import { registerTradingSystemHandlers } from './handlers/trading-system.handlers';
 import type { BrowserWindow } from 'electron';
 import { ipcChannels } from '../../shared/ipc-channels';
 import type { ServiceHost } from '../service-host';
@@ -25,6 +26,7 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
   const context = { window, service, updater };
 
   registerWorkspaceHandlers(context);
+  registerTradingSystemHandlers(context);
   registerSettingsHandlers(context);
   registerMarketHandlers(context);
   registerLonghubangHandlers(context);
@@ -45,6 +47,7 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
 
   const pollBackgroundTasks = (): void => {
     if (window.isDestroyed()) return;
+    void service.request('tradingSystem.autoReview', {}).catch(() => undefined);
     void service
       .request('sip.scanDue', {})
       .then((result) => notifyDueSipOccurrences(window, result.newlyDueOccurrences))

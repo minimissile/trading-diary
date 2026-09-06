@@ -3,6 +3,7 @@ export const routePaths = {
   plans: '/plans',
   watchlist: '/watchlist',
   stockStrategy: '/stock-strategy',
+  tradingSystems: '/trading-systems',
   quantResearch: '/quant-research',
   dragonTiger: '/dragon-tiger',
   positions: '/positions',

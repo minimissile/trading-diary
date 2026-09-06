@@ -91,7 +91,7 @@ export function JournalPage(): React.JSX.Element {
     setInitialPlanId(state.planId ?? null);
     setInitialEpisodeId(state.episodeId ?? null);
     if (state.openExecution) setExecutionOpen(true);
-    if (state.openReview || state.reviewDraft || state.episodeId || state.planId) setReviewOpen(true);
+    if (!state.openExecution && (state.openReview || state.reviewDraft || state.episodeId || state.planId)) setReviewOpen(true);
     void navigate(routePaths.journal, { replace: true });
   }, [navigate, state]);
 
@@ -412,6 +412,7 @@ export function JournalPage(): React.JSX.Element {
 
       <ExecutionEntryModal
         open={executionOpen}
+        defaultPlanId={initialPlanId}
         defaultAccountId={accountId}
         onClose={() => setExecutionOpen(false)}
         onSaved={() => {

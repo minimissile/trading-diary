@@ -1,3 +1,6 @@
+import { StrategyAllocationField } from '../../features/trading-system/StrategyAllocationField';
+import { refreshTradingSystems } from '../../features/trading-system/useTradingSystems';
+import type { StrategyAllocationInput } from '../../../shared/trading-system/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Form, Image, Input, InputNumber, Modal, Segmented } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -20,6 +23,7 @@ interface PositionSellModalProps {
 }
 
 interface FormValues {
+  strategyAllocations?: StrategyAllocationInput[];
   accountId: string;
   quantity: number;
   price: number;
@@ -35,7 +39,10 @@ export function PositionSellModal(props: PositionSellModalProps): React.JSX.Elem
 function PositionSellModalContent({ open, position, accountId, onClose, onSaved }: PositionSellModalProps): React.JSX.Element {
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
+  const allocationQuantity = Form.useWatch('quantity', form);
+  const allocationAccount = Form.useWatch('accountId', form);
   const [saving, setSaving] = useState(false);
+  const [strategyReady, setStrategyReady] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [activeFraction, setActiveFraction] = useState<number | null>(null);
   const [resolvedAccountId, setResolvedAccountId] = useState<string | null>(null);
@@ -46,7 +53,10 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
   const activeRef = useRef(true);
   useEffect(() => {
     activeRef.current = true;
-    return () => { activeRef.current = false; void window.desktop.tradeSnapshot.cancel().catch(() => undefined); };
+    return () => {
+      activeRef.current = false;
+      void window.desktop.tradeSnapshot.cancel().catch(() => undefined);
+    };
   }, []);
   const [availableQuantity, setAvailableQuantity] = useState<number | null>(null);
 
@@ -62,11 +72,12 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
     const quantities = new Map<string, number>();
     for (const entry of entries) {
       if (entry.venue !== position.venue || entry.kind !== position.kind) continue;
-      quantities.set(entry.accountId, (quantities.get(entry.accountId) ?? 0)
-        + (entry.side === 'sell' ? -Math.abs(entry.quantity) : Math.abs(entry.quantity)));
+      quantities.set(
+        entry.accountId,
+        (quantities.get(entry.accountId) ?? 0) + (entry.side === 'sell' ? -Math.abs(entry.quantity) : Math.abs(entry.quantity)),
+      );
     }
-    const holdings = [...quantities].filter(([, quantity]) => quantity > 1e-8)
-      .map(([id, quantity]) => ({ id, quantity }));
+    const holdings = [...quantities].filter(([, quantity]) => quantity > 1e-8).map(([id, quantity]) => ({ id, quantity }));
     if (activeRef.current) setAccountHoldings(holdings);
     return holdings.length === 1 ? holdings[0]! : { id: null, quantity: 0 };
   }, [accountId, position]);
@@ -74,22 +85,29 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
   useEffect(() => {
     if (!open || !position) return;
     let active = true;
-    void resolveAccount().then((account) => {
-      if (!active) return;
-      setResolvedAccountId(account.id);
-      setAvailableQuantity(account.quantity);
-      form.setFieldsValue({
-        accountId: account.id ?? undefined,
-        price: position.marketPrice ?? position.avgPrice,
-        quantity: account.id ? roundSellQuantity(account.quantity, position.kind) : undefined,
-        fees: 0,
-        tradeAt: defaultTradeAt(),
+    void resolveAccount()
+      .then((account) => {
+        if (!active) return;
+        setResolvedAccountId(account.id);
+        setAvailableQuantity(account.quantity);
+        form.setFieldsValue({
+          accountId: account.id ?? undefined,
+          price: position.marketPrice ?? position.avgPrice,
+          quantity: account.id ? roundSellQuantity(account.quantity, position.kind) : undefined,
+          fees: 0,
+          tradeAt: defaultTradeAt(),
+        });
+        setActiveFraction(account.id ? 1 : null);
+      })
+      .catch((reason: unknown) => {
+        if (active) void message.error(reason instanceof Error ? reason.message : '账户加载失败，请重新打开卖出窗口');
+      })
+      .finally(() => {
+        if (active) setLoadingAccounts(false);
       });
-      setActiveFraction(account.id ? 1 : null);
-    }).catch((reason: unknown) => {
-      if (active) void message.error(reason instanceof Error ? reason.message : '账户加载失败，请重新打开卖出窗口');
-    }).finally(() => { if (active) setLoadingAccounts(false); });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [form, message, open, position, resolveAccount]);
 
   const watchedAccountId = Form.useWatch('accountId', form);
@@ -98,18 +116,36 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
   const watchedFees = Form.useWatch('fees', form);
   const watchedTradeAt = Form.useWatch('tradeAt', form);
   const snapshotInput = (values: FormValues): TradeSnapshotInput => ({
-    accountId: values.accountId, symbol: position!.symbol, name: position!.name,
-    venue: position!.venue, kind: position!.kind, side: 'sell',
-    quantity: roundSellQuantity(values.quantity, kind), price: values.price,
-    fees: values.fees ?? 0, tradeAt: tradeAtToIso(values.tradeAt),
+    accountId: values.accountId,
+    symbol: position!.symbol,
+    name: position!.name,
+    venue: position!.venue,
+    kind: position!.kind,
+    side: 'sell',
+    quantity: roundSellQuantity(values.quantity, kind),
+    price: values.price,
+    fees: values.fees ?? 0,
+    tradeAt: tradeAtToIso(values.tradeAt),
   });
-  const snapshotReady = Boolean(!loadingAccounts && position && watchedAccountId && watchedQuantity > 0
-    && watchedQuantity <= maxQuantity + 1e-8 && watchedPrice > 0 && (watchedFees ?? 0) >= 0 && watchedTradeAt?.isValid());
+  const snapshotReady = Boolean(
+    !loadingAccounts &&
+    position &&
+    watchedAccountId &&
+    watchedQuantity > 0 &&
+    watchedQuantity <= maxQuantity + 1e-8 &&
+    watchedPrice > 0 &&
+    (watchedFees ?? 0) >= 0 &&
+    watchedTradeAt?.isValid(),
+  );
   const currentKey = snapshotReady ? tradeSnapshotKey(snapshotInput(form.getFieldsValue())) : null;
   const attachedSnapshot = snapshot?.key === currentKey ? snapshot?.dataUrl : null;
   const captureSnapshot = async (): Promise<void> => {
     let values: FormValues;
-    try { values = await form.validateFields(); } catch { return; }
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
     if (!snapshotReady) return;
     const input = snapshotInput(values);
     setCapturing(true);
@@ -118,7 +154,9 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
       if (activeRef.current) setSnapshot({ key: tradeSnapshotKey(input), dataUrl });
     } catch (reason) {
       if (activeRef.current) void message.error(reason instanceof Error ? reason.message : '快照生成失败');
-    } finally { if (activeRef.current) setCapturing(false); }
+    } finally {
+      if (activeRef.current) setCapturing(false);
+    }
   };
 
   const applyFraction = (fraction: number): void => {
@@ -135,6 +173,7 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
 
   const submit = async (): Promise<void> => {
     if (!position) return;
+    if (!strategyReady) return;
     const values = await form.validateFields();
     const sellAccountId = values.accountId ?? resolvedAccountId;
     if (!sellAccountId) {
@@ -166,13 +205,14 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
         fees: values.fees ?? 0,
         tradeAt: tradeAtToIso(values.tradeAt),
         note: values.note?.trim(),
+        strategyAllocations: values.strategyAllocations,
         source: 'manual',
       });
 
       void message.success('卖出记录已保存');
+      void refreshTradingSystems();
       onSaved();
       onClose();
-
     } catch (reason) {
       void message.error(reason instanceof Error ? reason.message : '保存失败');
     } finally {
@@ -219,7 +259,7 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
       okText="确认卖出"
       cancelText="取消"
       confirmLoading={saving}
-      okButtonProps={{ disabled: capturing || loadingAccounts }}
+      okButtonProps={{ disabled: !strategyReady || capturing || loadingAccounts }}
       onCancel={onClose}
       onOk={() => void submit()}
       destroyOnHidden
@@ -227,8 +267,12 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
     >
       {position ? (
         <Form<FormValues> form={form} layout="vertical" className="trading-form portfolio-ledger-form">
-          <Form.Item label="交易账户" name="accountId" rules={[{ required: true, message: '请选择账户' }]}
-            extra={accountHoldings.length > 1 ? '该标的在多个账户有持仓，请选择本次卖出的账户' : undefined}>
+          <Form.Item
+            label="交易账户"
+            name="accountId"
+            rules={[{ required: true, message: '请选择账户' }]}
+            extra={accountHoldings.length > 1 ? '该标的在多个账户有持仓，请选择本次卖出的账户' : undefined}
+          >
             <AccountSelect
               disabled={loadingAccounts || Boolean(accountId && !isAllAccountsId(accountId))}
               accountIds={accountId && !isAllAccountsId(accountId) ? [accountId] : accountHoldings.map((item) => item.id)}
@@ -292,7 +336,12 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
           <Form.Item label="交易 K 线快照">
             <div className="ledger-chart-snapshot">
               <div className="ledger-chart-snapshot-actions">
-                <Button icon={<CameraOutlined />} loading={capturing} disabled={!snapshotReady || saving} onClick={() => void captureSnapshot()}>
+                <Button
+                  icon={<CameraOutlined />}
+                  loading={capturing}
+                  disabled={!snapshotReady || saving}
+                  onClick={() => void captureSnapshot()}
+                >
                   {attachedSnapshot ? '重新生成快照' : '交易 K 线快照'}
                 </Button>
                 <span>{snapshotReady ? '加载历史买卖点和本次卖出点后自动截图' : '请先填写交易账户、数量、成交价和成交时间'}</span>
@@ -302,6 +351,16 @@ function PositionSellModalContent({ open, position, accountId, onClose, onSaved 
             </div>
           </Form.Item>
 
+          <Form.Item label="交易策略与下单依据" name="strategyAllocations">
+            <StrategyAllocationField
+              quantity={allocationQuantity}
+              accountId={allocationAccount ?? resolvedAccountId ?? undefined}
+              symbol={position?.symbol}
+              side="sell"
+              venue={position?.venue}
+              onReady={setStrategyReady}
+            />
+          </Form.Item>
           <Form.Item label="备注" name="note">
             <Input.TextArea rows={2} maxLength={500} placeholder="可选" />
           </Form.Item>

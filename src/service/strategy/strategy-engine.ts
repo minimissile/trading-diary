@@ -9,6 +9,7 @@ import type {
   StrategyTrade,
 } from '../../shared/strategy/types';
 import { STOCK_STRATEGY_ASSUMPTIONS } from '../../shared/strategy/catalog';
+import { evaluateSequoiaSignal } from './sequoia-signals';
 
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 const money = (value: number): number => Math.round(value * 100) / 100;
@@ -54,6 +55,14 @@ export function evaluateStock(series: StrategySeries, date: string, settings: St
       score = (0.03 - Math.abs(distance)) * 100 + momentum60 * 10;
       reasons = ['中期上升趋势', `距 20 日线 ${(distance * 100).toFixed(2)}%`, `缩量企稳，量比 ${volumeRatio.toFixed(2)}`];
       break;
+    case 'ma-volume':
+    case 'high-tight-flag': {
+      const signal = evaluateSequoiaSignal(settings.strategyId, bars);
+      if (!signal) return null;
+      score = signal.score;
+      reasons = signal.reasons;
+      break;
+    }
   }
   return {
     symbol: series.symbol,

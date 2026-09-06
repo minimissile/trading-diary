@@ -45,6 +45,7 @@ export interface ExecutionImportCommitResult {
 }
 
 export interface ExecutionImportInput {
+  strategyVersionId?: string | null;
   sourcePath: string;
   accountId?: string;
   mapping: ExecutionColumnMapping;

@@ -87,6 +87,7 @@ export interface LedgerImportCommitResult {
 
 /** AI 导入输入（已识别记录）。 */
 export interface LedgerAiImportInput {
+  strategyVersionId?: string | null;
   accountId?: string;
   records: LedgerAiExtractedRecord[];
   /** 用户选择的资产类型；决定价格/份额/入库口径。 */

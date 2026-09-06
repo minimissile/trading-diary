@@ -27,6 +27,7 @@ import { SymbolChartPage } from '../pages/SymbolChartPage';
 import { UiComponentsPage } from '../pages/UiComponentsPage';
 import { routePaths } from './paths';
 
+const TradingSystemsPage = lazy(() => import('../features/trading-system/TradingSystemsPage'));
 const QuantResearchPage = lazy(() => import('../features/quant-research/QuantResearchPage'));
 
 export function AppRouter(): React.JSX.Element {
@@ -40,6 +41,14 @@ export function AppRouter(): React.JSX.Element {
           <Route path={routePaths.home} element={<HomePage />} />
           <Route path={routePaths.plans} element={<PlansPage />} />
           <Route path={routePaths.watchlist} element={<WatchlistPage />} />
+          <Route
+            path={routePaths.tradingSystems}
+            element={
+              <Suspense fallback={<Skeleton active />}>
+                <TradingSystemsPage />
+              </Suspense>
+            }
+          />
           <Route path={routePaths.stockStrategy} element={<StockStrategyPage />} />
           <Route
             path={routePaths.quantResearch}

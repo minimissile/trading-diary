@@ -24,6 +24,7 @@ const CompanyAssistantDrawer = lazy(() => import('./CompanyAssistantDrawer'));
 const routeByNavigationKey: Readonly<Record<string, string>> = {
   today: routePaths.home,
   plans: routePaths.plans,
+  tradingSystems: routePaths.tradingSystems,
   watchlist: routePaths.watchlist,
   stockStrategy: routePaths.stockStrategy,
   quantResearch: routePaths.quantResearch,

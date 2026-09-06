@@ -1,6 +1,7 @@
 import type { AiSelectionApi, SelectionPlatform } from './ai-selection';
+import type { LateSessionApi } from './late-session';
 
-export type StockStrategyId = 'momentum' | 'breakout' | 'pullback';
+export type StockStrategyId = 'momentum' | 'breakout' | 'pullback' | 'ma-volume' | 'high-tight-flag';
 export type StrategyPoolId = 'personal' | 'research' | 'custom';
 
 export interface StockStrategySettings {
@@ -122,6 +123,7 @@ export interface StockStrategyMethods {
   'stockStrategy.backtest': { params: StockBacktestInput; result: StockBacktestResult };
 }
 export interface StockStrategyApi {
+  lateSession: LateSessionApi;
   aiSelection: AiSelectionApi;
   getState: () => Promise<StockStrategyState>;
   saveSettings: (settings: StockStrategySettings) => Promise<StockStrategySettings>;

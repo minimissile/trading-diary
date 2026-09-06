@@ -836,7 +836,7 @@ export const migrations: readonly Migration[] = [
     `,
   },
   {
-    version: 30,
+    version: 31,
     name: 'personal_trading_systems',
     sql: `
       CREATE TABLE trading_systems (
@@ -878,6 +878,29 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX strategy_reports_system_idx ON strategy_ai_reports(system_id, created_at DESC);
       CREATE TABLE strategy_audit (
         id TEXT PRIMARY KEY, created_at TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
+  {
+    version: 32,
+    name: 'strategy_automation_analysis',
+    sql: `
+      CREATE TABLE strategy_automation_reports (
+        id TEXT PRIMARY KEY, system_id TEXT NOT NULL REFERENCES trading_systems(id),
+        version_id TEXT NOT NULL REFERENCES trading_system_versions(id), created_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+      ) STRICT;
+      CREATE INDEX strategy_automation_reports_version_idx ON strategy_automation_reports(version_id, created_at DESC);
+    `,
+  },
+  {
+    version: 32,
+    name: 'ledger_episode_projection',
+    sql: `
+      CREATE TABLE ledger_episode_projection (
+        episode_id TEXT PRIMARY KEY REFERENCES trade_episodes(id),
+        anchor_id TEXT UNIQUE,
+        fingerprint TEXT NOT NULL
       ) STRICT;
     `,
   },

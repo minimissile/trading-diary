@@ -27,6 +27,7 @@ const ledgerAiExtractedRecordSchema = z
 
 const ledgerAiImportParamsSchema = z
   .object({
+    strategyVersionId: z.uuid().nullable().optional(),
     accountId: z.string().trim().min(1).max(64).optional(),
     records: z.array(ledgerAiExtractedRecordSchema),
     importAssetKind: z.enum(['stock', 'fund']).optional(),
@@ -170,7 +171,7 @@ export const portfolioServiceRequests = [
             fees: nonNegativeNumberSchema.optional(),
             tradeAt: z.string().trim().min(1).max(40).optional(),
             note: z.string().trim().max(500).optional(),
-        chartSnapshot: chartSnapshotSchema,
+            chartSnapshot: chartSnapshotSchema,
           })
           .strict(),
       })

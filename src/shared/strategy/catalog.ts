@@ -31,6 +31,28 @@ export const STOCK_STRATEGIES: { id: StockStrategyId; name: string; description:
       '量比 ≤ 1.2；按贴近均线程度和 60 日涨幅排名',
     ],
   },
+  {
+    id: 'ma-volume',
+    name: '均线金叉放量',
+    description: '寻找均线金叉与成交量同步确认',
+    rules: [
+      '昨日 MA5 < MA20，今日 MA5 > MA20；相等不算金叉',
+      '当日成交量 > 含当日 20 日均量的 1.5 倍',
+      '按当日成交量 ÷ 含当日 20 日均量降序排名；表格量比仍对比此前 20 日均量',
+      '回测沿用持有期、20 日均线及止盈止损退出规则',
+    ],
+  },
+  {
+    id: 'high-tight-flag',
+    name: '高位旗形整理',
+    description: '寻找强势股的高位缩量整理',
+    rules: [
+      '近 40 日最高价 ÷ 最低价 > 1.6；近 10 日最高价 ÷ 最低价 < 1.15（均含当日）',
+      '近 10 日最低价 ≥ 近 40 日最高价的 80%；当日成交量 < 此前 20 日均量的 0.6 倍',
+      '按 100 − 近 10 日振幅（%）降序排名；振幅 =（最高价 ÷ 最低价 − 1）× 100%',
+      '识别整理状态，不要求突破；回测沿用持有期、20 日均线及止盈止损退出规则',
+    ],
+  },
 ];
 
 export const DEFAULT_STOCK_STRATEGY_SETTINGS: StockStrategySettings = {

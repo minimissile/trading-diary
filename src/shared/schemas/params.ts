@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { movingAverageAlertSchema } from '../alerts/chart-alerts';
 import {
   accountAliasSchema,
   accountBrokerSchema,
@@ -81,6 +82,7 @@ export const createPlanParamsSchema = z
 
 export const createAlertParamsSchema = z
   .object({
+    movingAverage: movingAverageAlertSchema.optional(),
     symbol: symbolSchema,
     title: z.string().trim().min(1).max(120),
     condition: z.enum(['at_or_above', 'at_or_below']),

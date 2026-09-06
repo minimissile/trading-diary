@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { SystemVersionSelect } from '../../features/trading-system/StrategyAllocationField';
 import { Alert, Button, Form, Input, InputNumber, Modal, Radio, Space, Switch } from 'antd';
 import type { TradeDirection, TradingPlan } from '../../../shared/api.types';
 import { calculateExpectedR } from '../../lib/trading-format';
 import { SymbolSearchInput } from './SymbolSearchInput';
 
 interface PlanFormValues {
+  strategyVersionId?: string | null;
   symbol: string;
   name: string;
   direction: TradeDirection;
@@ -98,6 +100,9 @@ export function PlanCreateModal({ open, onClose, onSaved, initialValues }: PlanC
           />
         </Form.Item>
 
+        <Form.Item label="关联交易策略" name="strategyVersionId">
+          <SystemVersionSelect />
+        </Form.Item>
         <Form.Item label="一句话交易逻辑" name="thesis" rules={[{ required: true, message: '请写清楚交易逻辑' }]}>
           <Input.TextArea rows={3} placeholder="什么条件成立时行动，什么变化意味着逻辑失效？" maxLength={1000} showCount />
         </Form.Item>

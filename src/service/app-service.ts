@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { TradingSystemAiService } from './trading-system/system-ai-service';
 import { z } from 'zod';
 import { PROMPT_IDS } from '../shared/llm/prompt-id';
 import { LlmError } from '../shared/llm/errors';
@@ -106,6 +107,7 @@ export class AppService {
   private readonly database: AppDatabase;
   private readonly images: ImageStore;
   private readonly llmRunner: LlmRunner;
+  private readonly tradingSystemAi: TradingSystemAiService;
   private readonly portfolioService: PortfolioService;
   private readonly accountService: AccountService;
   private readonly licenseService: LicenseService;
@@ -129,6 +131,7 @@ export class AppService {
     this.database = new AppDatabase(path.join(dataDir, 'database', 'app.sqlite'));
     this.images = new ImageStore(dataDir, this.database);
     this.llmRunner = createLlmRunner(dataDir);
+    this.tradingSystemAi = new TradingSystemAiService(this.database.tradingSystems, this.llmRunner);
     this.portfolioService = createPortfolioService(this.database);
     this.accountService = new AccountService(this.database.accounts, this.portfolioService);
     this.licenseService = new LicenseService(dataDir);
@@ -151,6 +154,7 @@ export class AppService {
   }
 
   close(): void {
+    this.tradingSystemAi.close();
     this.realtimeQuotes.close();
     this.database.close();
   }
@@ -230,6 +234,44 @@ export class AppService {
         const base = this.database.workspaceSnapshot();
         const withSip = this.sipService.extendWorkspaceSnapshot(base);
         return this.lofArbitrageService.extendWorkspaceSnapshot(withSip, []);
+      }
+      case 'tradingSystem.snapshot':
+        return this.database.tradingSystems.snapshot();
+      case 'tradingSystem.save':
+        return this.database.tradingSystems.save(request.params);
+      case 'tradingSystem.configure':
+        if ((request.params.autoReviewEvery ?? 0) > 0) this.licenseService.assertFeature('ai_review');
+        return this.database.tradingSystems.configure(request.params);
+      case 'tradingSystem.assign':
+        return this.database.tradingSystems.assign(request.params);
+      case 'tradingSystem.resolveDuplicate':
+        return this.database.tradingSystems.resolveDuplicate(request.params);
+      case 'tradingSystem.analyzeAutomation':
+        this.licenseService.assertFeature('ai_review');
+        return this.tradingSystemAi.analyzeAutomation(request.params);
+      case 'tradingSystem.draft':
+        this.licenseService.assertFeature('ai_review');
+        return this.tradingSystemAi.draft(request.params);
+      case 'tradingSystem.evaluate':
+        this.licenseService.assertFeature('ai_review');
+        return this.tradingSystemAi.evaluate(request.params);
+      case 'tradingSystem.suggestAssignments':
+        this.licenseService.assertFeature('ai_review');
+        return this.tradingSystemAi.suggestAssignments(request.params);
+      case 'tradingSystem.autoReview': {
+        const active = this.database.tradingSystems.list().filter((s) => s.status === 'active' && s.autoReviewEvery > 0);
+        if (active.length) {
+          try {
+            this.licenseService.assertFeature('ai_review');
+          } catch (error) {
+            for (const system of active) {
+              this.database.tradingSystems.autoReviewAttempt(system.id, error instanceof Error ? error.message : 'AI 功能不可用');
+            }
+            return;
+          }
+          void this.tradingSystemAi.autoReview().catch(() => undefined);
+        }
+        return;
       }
       case 'plans.list':
         return this.database.listTradingPlans();
@@ -325,11 +367,7 @@ export class AppService {
       case 'market.getSnapshot':
         return marketService.getSnapshot(request.params.symbol);
       case 'market.listDividends':
-        return marketService.listDividends(
-          request.params.symbol,
-          request.params.page,
-          request.params.pageSize,
-        );
+        return marketService.listDividends(request.params.symbol, request.params.page, request.params.pageSize);
       case 'market.listNews':
         return marketService.listNews(request.params.symbol, request.params.pageSize);
       case 'market.getIntraday':
@@ -386,11 +424,7 @@ export class AppService {
       case 'portfolio.getDividendCalendar':
         return this.portfolioService.getDividendCalendar(request.params.accountId, request.params.month);
       case 'portfolio.listDividends':
-        return this.portfolioService.listDividends(
-          request.params.accountId,
-          request.params.year,
-          request.params.statuses,
-        );
+        return this.portfolioService.listDividends(request.params.accountId, request.params.year, request.params.statuses);
       case 'portfolio.addLedgerEntry':
         return this.portfolioService.addLedgerEntry(request.params);
       case 'portfolio.listLedgerEntries':
@@ -427,20 +461,13 @@ export class AppService {
       case 'portfolio.saveDividendGoal':
         return this.portfolioService.saveDividendGoal(request.params.accountId, request.params.settings);
       case 'portfolio.getDividendPayoutDefault':
-        return this.portfolioService.getDividendPayoutDefault(
-          request.params.accountId,
-          request.params.symbol,
-        );
+        return this.portfolioService.getDividendPayoutDefault(request.params.accountId, request.params.symbol);
       case 'portfolio.setDividendPayoutMode':
-        return this.portfolioService.setDividendPayoutMode(
-          request.params.id,
-          request.params.payoutMode,
-          {
-            setDefault: request.params.setDefault,
-            accountId: request.params.accountId,
-            year: request.params.year,
-          },
-        );
+        return this.portfolioService.setDividendPayoutMode(request.params.id, request.params.payoutMode, {
+          setDefault: request.params.setDefault,
+          accountId: request.params.accountId,
+          year: request.params.year,
+        });
       case 'portfolio.saveLedgerImportPasteImages':
         return saveLedgerImportPasteImages(this.dataDir, request.params.images);
       case 'portfolio.readLedgerImportImagePreviews':

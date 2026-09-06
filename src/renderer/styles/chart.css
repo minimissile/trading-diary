@@ -1,5 +1,6 @@
 /* A dedicated route owns the viewport below the native window controls. */
-.chart-alert-modal .ant-modal-container {
+.ant-modal.chart-alert-modal .ant-modal-container,
+.ant-modal.chart-alert-modal .ant-modal-content {
   border-radius: 0;
 }
 .chart-alert-conditions {

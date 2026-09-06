@@ -6,6 +6,8 @@ import {
   MenuUnfoldOutlined,
   ReloadOutlined,
   SettingOutlined,
+  StarFilled,
+  StarOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Checkbox, Empty, Modal, Popover, Segmented, Spin } from 'antd';
@@ -13,11 +15,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { buildChartTradeMarkers } from '../../shared/chart/trade-markers';
 import type { InstrumentKind, KLineListResult, KLinePeriod } from '../../shared/market/types';
+import { instrumentPositionKey, marketLookupKey } from '../../shared/market/instrument-id';
 import { ChartStockList } from '../components/chart/ChartStockList';
 import { TradingChart } from '../components/chart/TradingChart';
 import { ChartInstrumentDetail } from '../components/chart/ChartInstrumentDetail';
 import { IntradayChart } from '../components/chart/IntradayChart';
 import { ChartAlertModal } from '../components/chart/ChartAlertModal';
+import { useWatchlistAction } from '../components/watchlist/watchlist-utils';
+import { usePersonalWatchlistQuery } from '../lib/queries/useWatchlistQueries';
 import { resolveChartIndicators } from '../lib/chart/chart-indicators';
 import { chartBarsQueryOptions } from '../lib/chart/chart-data';
 import {
@@ -59,6 +64,8 @@ export function SymbolChartPage(): React.JSX.Element {
 function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Element {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const personalWatchlist = usePersonalWatchlistQuery();
+  const { busy: addingWatchlist, run: runWatchlistAction } = useWatchlistAction();
   const { symbol: symbolParam } = useParams();
   const requestedSymbol = parsePositionChartSymbol(symbolParam);
   const symbol = session
@@ -107,6 +114,10 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
   const name = snapshot.data?.instrument.name ?? selectedStock?.name ?? symbol;
   const quote = snapshot.data?.quote;
   const isOtcFund = kind === 'otc_fund';
+  const instrument = snapshot.data?.instrument;
+  const inWatchlist = Boolean(
+    instrument && personalWatchlist.data?.items.some((item) => instrumentPositionKey(item) === instrumentPositionKey(instrument)),
+  );
   const isIntraday = !isOtcFund && settings.viewMode === 'intraday';
   const period = isOtcFund ? '1d' : settings.period;
   const adjust = isOtcFund ? 'none' : settings.adjust;
@@ -304,6 +315,23 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
               指标 / 设置
             </Button>
           </Popover>
+          <Button
+            size="small"
+            type="text"
+            icon={inWatchlist ? <StarFilled /> : <StarOutlined />}
+            loading={addingWatchlist}
+            disabled={!instrument || isOtcFund || personalWatchlist.isPending || inWatchlist}
+            title={isOtcFund ? '自选股暂不支持场外基金' : inWatchlist ? '已加入我的自选' : '将当前标的加入我的自选'}
+            onClick={() => {
+              if (!instrument || inWatchlist || addingWatchlist) return;
+              void runWatchlistAction(
+                () => window.desktop.watchlist.add({ symbol: marketLookupKey(instrument) }),
+                '已加入我的自选',
+              );
+            }}
+          >
+            {inWatchlist ? '已在自选' : '加入自选'}
+          </Button>
           <Button
             size="small"
             type="text"

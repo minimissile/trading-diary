@@ -1,4 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { PortfolioDatabase } from '../portfolio/portfolio-database';
+import { isAllAccountsId } from '../../shared/accounts/constants';
+import { parseInstrumentInput } from '../../shared/market/instrument-id';
+import { projectLedgerEpisodes } from './ledger-episodes';
 import { TradingSystemDatabase } from '../trading-system/system-database';
 import type { DatabaseSync } from 'node:sqlite';
 import type { TradeDirection } from '../../shared/api.types';
@@ -22,12 +25,6 @@ function toScaledInteger(value: number, scale: number): number {
 
 function fromScaledInteger(value: number, scale: number): number {
   return value / scale;
-}
-
-function normalizeSymbol(symbol: string): string {
-  const normalized = symbol.trim().toUpperCase();
-  if (!normalized) throw new Error('标的代码不能为空');
-  return normalized;
 }
 
 interface EpisodeRow {
@@ -73,105 +70,44 @@ export class EpisodeDatabase {
   }
 
   listEpisodes(accountId?: string): TradeEpisodeView[] {
-    const resolvedAccountId = accountId ? this.resolveAccountId(accountId) : undefined;
-    const rows = resolvedAccountId
-      ? (this.db
-          .prepare('SELECT * FROM trade_episodes WHERE account_id = ? ORDER BY updated_at DESC')
-          .all(resolvedAccountId) as unknown as EpisodeRow[])
-      : (this.db.prepare('SELECT * FROM trade_episodes ORDER BY updated_at DESC').all() as unknown as EpisodeRow[]);
-    return rows.map((row) => this.buildEpisodeView(row));
+    const resolvedAccountId = accountId && !isAllAccountsId(accountId) ? this.resolveAccountId(accountId) : undefined;
+    const rows = this.db.prepare(`SELECT * FROM trade_episodes WHERE id NOT IN
+      (SELECT episode_id FROM ledger_episode_projection) ORDER BY updated_at DESC`).all() as unknown as EpisodeRow[];
+    const legacy = rows.map((row) => ({ ...this.buildEpisodeView(row), origin: 'legacy' as const }));
+    const projected = projectLedgerEpisodes(this.db, legacy);
+    const linked = new Set((this.db.prepare('SELECT episode_id FROM ledger_episode_projection').all() as
+      unknown as Array<{ episode_id: string }>).map((row) => row.episode_id));
+    return [...projected, ...legacy.filter((episode) => !linked.has(episode.id))]
+      .filter((episode) => !resolvedAccountId || episode.accountId === resolvedAccountId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   getEpisode(id: string): TradeEpisodeView {
-    const row = this.db.prepare('SELECT * FROM trade_episodes WHERE id = ?').get(id) as unknown as EpisodeRow | undefined;
-    if (!row) throw new Error('交易回合不存在');
-    return this.buildEpisodeView(row);
+    const episode = this.listEpisodes().find((item) => item.id === id);
+    if (!episode) throw new Error('交易回合不存在或流水已变化，请刷新');
+    return episode;
   }
 
+  /** 兼容旧入口和 CSV 导入，所有新成交只写持仓流水。 */
   addExecution(input: CreateExecutionInput): TradeEpisodeView {
+    const portfolio = new PortfolioDatabase(this.db);
     const accountId = this.resolveAccountId(input.accountId);
-    const symbol = normalizeSymbol(input.symbol);
-    const quantityMicros = toScaledInteger(input.quantity, QUANTITY_SCALE);
-    const priceMicros = toScaledInteger(input.price, PRICE_SCALE);
-    const feesCents = toScaledInteger(input.fees ?? 0, MONEY_SCALE);
-    if (quantityMicros <= 0 || priceMicros <= 0 || feesCents < 0) throw new Error('成交价格和数量必须大于 0');
-
-    const direction: TradeDirection = input.side === 'buy' ? 'long' : 'long';
-    const openEpisode = this.findOpenEpisode(accountId, symbol, direction);
-
-    if (input.side === 'sell' && !openEpisode) {
-      throw new Error('当前没有持仓中的交易回合，请先记录买入成交');
-    }
-
-    const now = new Date().toISOString();
-    const episodeId = openEpisode?.id ?? randomUUID();
-    const executionId = randomUUID();
-    const idempotencyKey = buildIdempotencyKey(accountId, symbol, input.side, input.tradeAt, input.quantity, input.price);
-
-    const systems = new TradingSystemDatabase(this.db);
-    const strategyBefore = systems.snapshot();
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      if (!openEpisode) {
-        const title = input.planId ? this.planTitle(input.planId, symbol) : `${symbol} 交易回合`;
-        this.db
-          .prepare(
-            `
-            INSERT INTO trade_episodes (
-              id, account_id, symbol, direction, plan_id, status, title,
-              opened_at, closed_at, review_id, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, NULL, NULL, ?, ?)
-          `,
-          )
-          .run(episodeId, accountId, symbol, direction, input.planId ?? null, title, input.tradeAt, now, now);
-      }
-
-      this.db
-        .prepare(
-          `
-          INSERT INTO executions (
-            id, episode_id, account_id, symbol, side, quantity_micros, price_micros,
-            fees_cents, trade_at, note, idempotency_key, source, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-        )
-        .run(
-          executionId,
-          episodeId,
-          accountId,
-          symbol,
-          input.side,
-          quantityMicros,
-          priceMicros,
-          feesCents,
-          input.tradeAt,
-          (input.note ?? '').trim(),
-          idempotencyKey,
-          input.source ?? 'manual',
-          now,
-        );
-
-      const metrics = computeEpisodeMetrics(direction, this.listExecutionInputs(episodeId));
-      if (metrics.status === 'closed') {
-        this.db
-          .prepare("UPDATE trade_episodes SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ?")
-          .run(input.tradeAt, now, episodeId);
-      } else {
-        this.db.prepare('UPDATE trade_episodes SET updated_at = ? WHERE id = ?').run(now, episodeId);
-      }
-
-      systems.recordTrade(`execution:${executionId}`, input.strategyAllocations, input.planId, input.strategyVersionId);
-      systems.assertNoNewIssues(strategyBefore);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      if (error instanceof Error && error.message.includes('UNIQUE constraint failed: executions.idempotency_key')) {
-        throw new Error('该成交已存在，请勿重复录入', { cause: error });
-      }
-      throw error;
-    }
-
-    return this.getEpisode(episodeId);
+    const account = this.db.prepare('SELECT account_kind FROM portfolio_accounts WHERE id = ?').get(accountId) as
+      { account_kind: string };
+    const kind = account.account_kind === 'fund' ? 'otc_fund' as const : undefined;
+    const ref = parseInstrumentInput(input.symbol, { kind });
+    return new TradingSystemDatabase(this.db).transaction(() => {
+      const duplicate = this.db.prepare(`SELECT id FROM portfolio_ledger WHERE account_id=? AND symbol=? AND venue=?
+        AND side=? AND ABS(quantity_micros)=? AND price_micros=? AND julianday(trade_at)=julianday(?) LIMIT 1`)
+        .get(accountId, ref.symbol, ref.venue, input.side, toScaledInteger(input.quantity, QUANTITY_SCALE),
+          toScaledInteger(input.price, PRICE_SCALE), input.tradeAt);
+      if (duplicate) throw new Error('该成交已存在，请勿重复录入');
+      const entry = portfolio.addLedgerEntry({ ...input, accountId, symbol: ref.symbol, venue: ref.venue, kind });
+      const episode = this.listEpisodes(accountId).find((item) => item.origin === 'ledger' &&
+        item.executions.some((execution) => execution.id === entry.id));
+      if (!episode) throw new Error('无法归入回合，请检查成交时间与历史买卖顺序');
+      return episode;
+    });
   }
 
   linkReview(episodeId: string, reviewId: string): void {
@@ -182,27 +118,6 @@ export class EpisodeDatabase {
 
   listPendingReview(accountId?: string): TradeEpisodeView[] {
     return this.listEpisodes(accountId).filter((episode) => episode.status === 'closed' && episode.reviewId === null);
-  }
-
-  private findOpenEpisode(accountId: string, symbol: string, direction: TradeDirection): EpisodeRow | undefined {
-    return this.db
-      .prepare(
-        "SELECT * FROM trade_episodes WHERE account_id = ? AND symbol = ? AND direction = ? AND status = 'open' LIMIT 1",
-      )
-      .get(accountId, symbol, direction) as unknown as EpisodeRow | undefined;
-  }
-
-  private listExecutionInputs(episodeId: string): Array<{ side: 'buy' | 'sell'; quantity: number; price: number; fees: number; tradeAt: string }> {
-    const rows = this.db
-      .prepare('SELECT * FROM executions WHERE episode_id = ? ORDER BY trade_at ASC, created_at ASC')
-      .all(episodeId) as unknown as ExecutionRow[];
-    return rows.map((row) => ({
-      side: row.side,
-      quantity: fromScaledInteger(row.quantity_micros, QUANTITY_SCALE),
-      price: fromScaledInteger(row.price_micros, PRICE_SCALE),
-      fees: fromScaledInteger(row.fees_cents, MONEY_SCALE),
-      tradeAt: row.trade_at,
-    }));
   }
 
   private listExecutions(episodeId: string): Execution[] {
@@ -265,20 +180,4 @@ export class EpisodeDatabase {
     };
   }
 
-  private planTitle(planId: string, fallbackSymbol: string): string {
-    const row = this.db.prepare('SELECT name FROM trading_plans WHERE id = ?').get(planId) as { name: string } | undefined;
-    return row?.name ?? `${fallbackSymbol} 交易回合`;
-  }
-}
-
-function buildIdempotencyKey(
-  accountId: string,
-  symbol: string,
-  side: string,
-  tradeAt: string,
-  quantity: number,
-  price: number,
-): string {
-  const payload = `${accountId}|${symbol}|${side}|${tradeAt}|${quantity}|${price}`;
-  return createHash('sha256').update(payload).digest('hex');
 }

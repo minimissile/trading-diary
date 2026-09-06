@@ -24,6 +24,10 @@ const AI_VISION_REQUEST_TIMEOUT_MS = 120_000;
 const LEDGER_AI_RECOGNIZE_TIMEOUT_MS = 600_000;
 
 const REQUEST_TIMEOUT_BY_METHOD: Partial<Record<ServiceMethod, number>> = {
+  'tradingSystem.analyzeAutomation': 180_000,
+  'tradingSystem.draft': 180_000,
+  'tradingSystem.evaluate': 180_000,
+  'tradingSystem.suggestAssignments': 180_000,
   'quantResearch.scan': 180_000,
   'quantResearch.toolRun': 360_000,
   'stockStrategy.screen': 180_000,

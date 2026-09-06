@@ -216,7 +216,7 @@ select {
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   overflow: hidden;
-  padding: 12px 14px 16px;
+  padding: 10px 14px;
   border-top-color: var(--yingji-border);
   background: linear-gradient(180deg, transparent, rgb(17 29 37 / 24%));
   transition: padding var(--sidebar-motion);
@@ -224,7 +224,7 @@ select {
 
 .sidebar-footer-link {
   justify-self: center;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   gap: 8px;
   height: 40px;
   border: 1px solid transparent;
@@ -237,6 +237,20 @@ select {
     color 160ms ease,
     background 160ms ease,
     border-color 160ms ease;
+}
+
+.sidebar-footer-link .nav-label {
+  white-space: nowrap;
+}
+
+.sidebar-footer-link .sidebar-version {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .app-sidebar .nav-label,

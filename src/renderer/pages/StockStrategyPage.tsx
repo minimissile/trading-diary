@@ -18,6 +18,7 @@ import type {
 import { stockStrategySettingsSchema } from '../../shared/schemas/requests/stock-strategy.requests';
 import { StrategyEquityChart } from '../components/trading/StrategyEquityChart';
 import { AiStockSelection } from '../components/trading/AiStockSelection';
+import { LateSessionStrategy } from '../components/trading/LateSessionStrategy';
 import { SELECTION_PLATFORMS } from '../../shared/strategy/ai-selection';
 import { ValueDisplay } from '../lib/trading-format';
 import '../styles/stock-strategy.css';
@@ -32,7 +33,7 @@ export function StockStrategyPage(): React.JSX.Element {
     <div className="stock-strategy-page">
       <header className="stock-strategy-heading">
         <div>
-          <span className="stock-strategy-eyebrow">A 股 · 日线研究</span>
+          <span className="stock-strategy-eyebrow">A 股 · 策略研究</span>
           <h1>策略选股</h1>
           <p>用规则发现买入候选，用历史表现检验交易思路。</p>
         </div>
@@ -71,6 +72,7 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
   const [endDate, setEndDate] = useState(completedStrategyDate());
   const [tab, setTab] = useChartSourceState('strategy:tab', 'daily');
   const [selectionTab, setSelectionTab] = useChartSourceState('strategy:selection-tab', 'manual');
+  const [manualTab, setManualTab] = useChartSourceState('strategy:manual-tab', 'daily');
   const screenKey = ['stock-strategy', 'screen', active];
   const daily = useQuery({
     queryKey: screenKey,
@@ -79,7 +81,7 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
       void client.invalidateQueries({ queryKey: stateKey });
       return result;
     },
-    enabled: selectionTab === 'manual' && tab === 'daily',
+    enabled: selectionTab === 'manual' && manualTab === 'daily' && tab === 'daily',
     retry: false,
     staleTime: 60_000,
     refetchInterval: 60_000,
@@ -532,7 +534,20 @@ function StrategyWorkspace({ initial }: { initial: StockStrategyState }): React.
       activeKey={selectionTab}
       onChange={setSelectionTab}
       items={[
-        { key: 'manual', label: '手动策略选股', children: manualSelection },
+        {
+          key: 'manual',
+          label: '手动策略选股',
+          children: (
+            <Tabs
+              activeKey={manualTab}
+              onChange={setManualTab}
+              items={[
+                { key: 'daily', label: '日线策略', children: manualSelection },
+                { key: 'late', label: '尾盘放量突破', children: <LateSessionStrategy sourceSettings={active} /> },
+              ]}
+            />
+          ),
+        },
         { key: 'ai', label: 'AI 智能选股', children: aiSelection },
       ]}
     />

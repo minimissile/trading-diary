@@ -88,7 +88,7 @@ describe('service-owned watchlist subscriptions and alerts', () => {
         high: 100,
         low: 100,
         volume: 100,
-        turnover: null,
+        turnover: 10000,
       })),
     }));
     const averages = new MovingAverageAlertService({ listKlines, getQuote: vi.fn() });

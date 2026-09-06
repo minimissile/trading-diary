@@ -97,6 +97,7 @@ export class ExecutionImportService {
           accountId,
           ...normalized.value,
           source: 'csv',
+          strategyVersionId: input.strategyVersionId,
         });
         imported += 1;
       } catch (error) {

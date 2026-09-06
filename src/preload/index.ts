@@ -64,6 +64,17 @@ function startLlmStream<T>(
 }
 
 const desktopApi: DesktopApi = {
+  tradingSystem: {
+    analyzeAutomation: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemAnalyzeAutomation, input),
+    snapshot: () => ipcRenderer.invoke(ipcChannels.tradingSystemSnapshot),
+    save: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemSave, input),
+    configure: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemConfigure, input),
+    assign: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemAssign, input),
+    draft: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemDraft, input),
+    evaluate: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemEvaluate, input),
+    suggestAssignments: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemSuggestAssignments, input),
+    resolveDuplicate: (input) => ipcRenderer.invoke(ipcChannels.tradingSystemResolveDuplicate, input),
+  },
   system: {
     health: () => ipcRenderer.invoke(ipcChannels.health),
     openExternal: (url) => ipcRenderer.invoke(ipcChannels.openExternal, { url }),
@@ -155,6 +166,13 @@ const desktopApi: DesktopApi = {
     getDetail: (input) => ipcRenderer.invoke(ipcChannels.longhubangDetail, input),
   },
   stockStrategy: {
+    lateSession: {
+      getState: () => ipcRenderer.invoke(ipcChannels.lateSessionState),
+      saveSettings: (input) => ipcRenderer.invoke(ipcChannels.lateSessionSave, input),
+      scan: (input) => ipcRenderer.invoke(ipcChannels.lateSessionScan, input),
+      importData: (input) => ipcRenderer.invoke(ipcChannels.lateSessionImport, input),
+      backtest: () => ipcRenderer.invoke(ipcChannels.lateSessionBacktest),
+    },
     aiSelection: {
       getState: () => ipcRenderer.invoke(ipcChannels.aiSelectionState),
       saveSettings: (input) => ipcRenderer.invoke(ipcChannels.aiSelectionSave, input),

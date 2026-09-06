@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tradingSystemServiceRequests } from './requests/trading-system.requests';
 import { accountsServiceRequests } from './requests/accounts.requests';
 import { alertsServiceRequests } from './requests/alerts.requests';
 import { assetsServiceRequests } from './requests/assets.requests';
@@ -23,6 +24,7 @@ import { watchlistServiceRequests } from './requests/watchlist.requests';
 import { workspaceServiceRequests } from './requests/workspace.requests';
 
 export const serviceRequestSchema = z.discriminatedUnion('method', [
+  ...tradingSystemServiceRequests,
   ...accountsServiceRequests,
   ...alertsServiceRequests,
   ...assetsServiceRequests,

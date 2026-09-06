@@ -2,6 +2,7 @@ import type { InstrumentKind } from '../../shared/market/types';
 import type { FundSipPlan, SipFrequency, SipOccurrenceStatus, SipPlanStatus } from '../../shared/sip/types';
 import type {
   TradeAlertCondition,
+  MovingAverageAlert,
   TradeAlertRole,
   TradeAlertStatus,
   TradeDirection,
@@ -158,11 +159,7 @@ export function formatTradeDate(value: string): string {
   }).format(new Date(value));
 }
 
-export function formatAlertCondition(
-  condition: TradeAlertCondition,
-  price: number,
-  movingAverage?: import('../../shared/alerts/chart-alerts').MovingAverageAlert,
-): string {
+export function formatAlertCondition(condition: TradeAlertCondition, price: number, movingAverage?: MovingAverageAlert): string {
   if (movingAverage)
     return `触及日 MA${movingAverage.period}（前复权，±${movingAverage.tolerancePercent}% 或穿越；最近均线价 ${formatPrice(price)}）`;
   return `${condition === 'at_or_above' ? '达到或高于' : '达到或低于'} ${formatPrice(price)}`;

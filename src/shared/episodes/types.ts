@@ -2,7 +2,7 @@ import type { TradeDirection } from '../api.types';
 
 export type ExecutionSide = 'buy' | 'sell';
 export type TradeEpisodeStatus = 'open' | 'closed';
-export type ExecutionSource = 'manual' | 'csv' | 'plan';
+export type ExecutionSource = 'manual' | 'csv' | 'plan' | 'sip' | 'ai_import';
 
 /** 单条成交事实。 */
 export interface Execution {
@@ -22,6 +22,8 @@ export interface Execution {
 
 /** 交易回合聚合视图（含自动计算的盈亏口径）。 */
 export interface TradeEpisodeView {
+  origin?: 'ledger' | 'legacy';
+  venue?: import('../market/venues').InstrumentVenue;
   id: string;
   accountId: string;
   symbol: string;

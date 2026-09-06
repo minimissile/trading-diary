@@ -20,7 +20,7 @@ const bar = (index: number, close = 100): KLineBar => ({
   high: close,
   low: close,
   volume: 100,
-  turnover: null,
+  turnover: 10000,
 });
 const daily: KLineListResult = {
   symbol,

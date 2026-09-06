@@ -10,7 +10,7 @@ const date = z
 export const stockStrategySymbolSchema = z.string().regex(/^(?:00[0-3]|30[01]|60[0135]|688)\d{3}$/u, '仅支持沪深 A 股股票代码');
 export const stockStrategySettingsSchema = z
   .object({
-    strategyId: z.enum(['momentum', 'breakout', 'pullback']),
+    strategyId: z.enum(['momentum', 'breakout', 'pullback', 'ma-volume', 'high-tight-flag']),
     poolId: z.enum(['personal', 'research', 'custom']),
     symbols: z.array(stockStrategySymbolSchema).max(60),
     selectionSource: z

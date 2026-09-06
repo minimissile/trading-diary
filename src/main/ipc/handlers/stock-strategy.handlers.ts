@@ -4,10 +4,12 @@ import type { StockBacktestInput, StockStrategySettings } from '../../../shared/
 import { assertTrustedSender } from '../shared';
 import type { IpcHandlerContext } from '../types';
 import { registerAiSelectionHandlers } from './ai-selection.handlers';
+import { registerLateSessionHandlers } from './late-session.handlers';
 
 export function registerStockStrategyHandlers(context: IpcHandlerContext): void {
   const { window, service } = context;
   registerAiSelectionHandlers(context);
+  registerLateSessionHandlers(context);
   ipcMain.handle(ipcChannels.stockStrategyState, (event) => {
     assertTrustedSender(event, window);
     return service.request('stockStrategy.state', {});

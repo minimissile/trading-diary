@@ -240,6 +240,13 @@ export function PlansPage(): React.JSX.Element {
                         确认已入场
                       </Button>
                     ) : null}
+                    {plan.status === 'watching' || plan.status === 'holding' ? (
+                      <Button
+                        onClick={() => void navigate(routePaths.journal, { state: { planId: plan.id, openExecution: true } })}
+                      >
+                        录入计划成交
+                      </Button>
+                    ) : null}
                     {plan.status === 'holding' ? (
                       <Button type="primary" onClick={() => void setStatus(plan, 'completed')}>
                         结束并复盘

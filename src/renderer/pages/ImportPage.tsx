@@ -2,6 +2,8 @@ import { CheckCircleOutlined, CloseCircleOutlined, UploadOutlined } from '@ant-d
 import { App, Button, Select, Space, Steps, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
+import { SystemVersionSelect } from '../features/trading-system/StrategyAllocationField';
+import { refreshTradingSystems } from '../features/trading-system/useTradingSystems';
 import { useNavigate } from 'react-router';
 import type {
   CsvParseResult,
@@ -32,6 +34,7 @@ export function ImportPage(): React.JSX.Element {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [accountId, setAccountId] = useTradingAccountId();
+  const [strategyVersionId, setStrategyVersionId] = useState<string | null>(null);
   const [step, setStep] = useState<ImportStep>(0);
   const [csv, setCsv] = useState<CsvParseResult | null>(null);
   const [mapping, setMapping] = useState<ExecutionColumnMapping | null>(null);
@@ -74,6 +77,7 @@ export function ImportPage(): React.JSX.Element {
         sourcePath: csv.sourcePath,
         accountId,
         mapping,
+        strategyVersionId,
       });
       setPreview(result);
       setStep(2);
@@ -92,9 +96,11 @@ export function ImportPage(): React.JSX.Element {
         sourcePath: csv.sourcePath,
         accountId,
         mapping,
+        strategyVersionId,
       });
       window.dispatchEvent(new Event('workspace-changed'));
       void message.success(`已导入 ${result.imported} 笔，跳过重复 ${result.skippedDuplicate} 笔`);
+      void refreshTradingSystems();
       setStep(3);
       if (result.closedEpisodes > 0) {
         void navigate(routePaths.journal);
@@ -188,6 +194,7 @@ export function ImportPage(): React.JSX.Element {
 
           <FormRow label="导入账户">
             <AccountSelect value={accountId} onChange={setAccountId} />
+            <SystemVersionSelect value={strategyVersionId} onChange={setStrategyVersionId} />
           </FormRow>
 
           <div className="import-mapping-grid">

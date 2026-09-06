@@ -1,3 +1,9 @@
+import { isAllAccountsId } from '../../../shared/accounts/constants';
+import { invalidateWorkspaceData } from '../../lib/queries/invalidate';
+import { PlanStrategySelect } from '../../features/trading-system/PlanStrategySelect';
+import { StrategyAllocationField } from '../../features/trading-system/StrategyAllocationField';
+import { refreshTradingSystems } from '../../features/trading-system/useTradingSystems';
+import type { StrategyAllocationInput } from '../../../shared/trading-system/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Form, Image, Input, InputNumber, Modal, Radio, Segmented } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -17,11 +23,14 @@ interface PortfolioLedgerModalProps {
   onClose: () => void;
   onSaved: () => void;
   defaultAccountId?: string;
+  defaultPlanId?: string | null;
   /** 编辑已有流水时为非空。 */
   editingEntry?: PortfolioLedgerEntry | null;
 }
 
 interface FormValues {
+  planId?: string | null;
+  strategyAllocations?: StrategyAllocationInput[];
   accountId: string;
   symbol: string;
   side: 'buy' | 'sell';
@@ -41,17 +50,21 @@ function PortfolioLedgerModalContent({
   onClose,
   onSaved,
   defaultAccountId,
+  defaultPlanId,
   editingEntry = null,
 }: PortfolioLedgerModalProps): React.JSX.Element {
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
+  const [strategyReady, setStrategyReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const activeRef = useRef(true);
   const [snapshot, setSnapshot] = useState<{ key: string; dataUrl: string } | null>(() => {
     if (!editingEntry?.chartSnapshot) return null;
-    return { dataUrl: editingEntry.chartSnapshot, key: tradeSnapshotKey({ ...editingEntry,
-      name: editingEntry.symbol, side: editingEntry.side === 'sell' ? 'sell' : 'buy' }) };
+    return {
+      dataUrl: editingEntry.chartSnapshot,
+      key: tradeSnapshotKey({ ...editingEntry, name: editingEntry.symbol, side: editingEntry.side === 'sell' ? 'sell' : 'buy' }),
+    };
   });
   useEffect(() => {
     activeRef.current = true;
@@ -102,21 +115,38 @@ function PortfolioLedgerModalContent({
   const fees = Form.useWatch('fees', form);
 
   const snapshotInput = (values: FormValues): TradeSnapshotInput => ({
-    accountId: values.accountId, symbol: values.symbol.trim().toUpperCase(),
+    accountId: values.accountId,
+    symbol: values.symbol.trim().toUpperCase(),
     name: resolved?.name ?? editingEntry?.symbol ?? values.symbol,
     venue: editingEntry?.venue ?? (ledgerAssetKind === 'fund' ? 'OTC' : resolved!.venue),
     kind: editingEntry?.kind ?? (ledgerAssetKind === 'fund' ? 'otc_fund' : resolved!.kind),
-    side: values.side, quantity: values.quantity, price: values.price, fees: values.fees ?? 0,
-    tradeAt: tradeAtToIso(values.tradeAt), editingId: editingEntry?.id,
+    side: values.side,
+    quantity: values.quantity,
+    price: values.price,
+    fees: values.fees ?? 0,
+    tradeAt: tradeAtToIso(values.tradeAt),
+    editingId: editingEntry?.id,
   });
-  const snapshotReady = Boolean(accountId && symbolValue && (editingEntry || (resolved?.symbol === symbolValue.trim().toUpperCase() && !resolving))
-    && (side === 'buy' || side === 'sell') && price > 0 && quantity > 0 && (fees ?? 0) >= 0 && tradeAt?.isValid());
+  const snapshotReady = Boolean(
+    accountId &&
+    symbolValue &&
+    (editingEntry || (resolved?.symbol === symbolValue.trim().toUpperCase() && !resolving)) &&
+    (side === 'buy' || side === 'sell') &&
+    price > 0 &&
+    quantity > 0 &&
+    (fees ?? 0) >= 0 &&
+    tradeAt?.isValid(),
+  );
   const currentSnapshotKey = snapshotReady ? tradeSnapshotKey(snapshotInput(form.getFieldsValue())) : null;
   const attachedSnapshot = snapshot?.key === currentSnapshotKey ? snapshot?.dataUrl : null;
 
   const captureSnapshot = async (): Promise<void> => {
     let values: FormValues;
-    try { values = await form.validateFields(); } catch { return; }
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
     if (!snapshotReady) return;
     const input = snapshotInput(values);
     const key = tradeSnapshotKey(input);
@@ -183,14 +213,34 @@ function PortfolioLedgerModalContent({
     }
 
     form.setFieldsValue({
-      accountId: defaultAccountId,
+      accountId: isAllAccountsId(defaultAccountId) ? undefined : defaultAccountId,
+      planId: defaultPlanId,
       side: 'buy',
       fees: 0,
       tradeAt: defaultTradeAt(),
     });
-  }, [defaultAccountId, editingEntry, form, loadQuote, open]);
+  }, [defaultAccountId, defaultPlanId, editingEntry, form, loadQuote, open]);
+
+  useEffect(() => {
+    if (!defaultPlanId || editingEntry || !selectedAccountKind) return;
+    let active = true;
+    void window.desktop.plans.list().then(async (plans) => {
+      const plan = plans.find((item) => item.id === defaultPlanId);
+      if (!active || !plan) return;
+      const instrument = await window.desktop.market.resolve(plan.symbol);
+      if (!active) return;
+      if ((instrument.kind === 'otc_fund') !== (selectedAccountKind === 'fund')) return;
+      form.setFieldsValue({ symbol: instrument.symbol, planId: plan.id });
+      setResolved(instrument);
+      void loadQuote(instrument.symbol);
+    }).catch((error) => {
+      if (active) void message.error(error instanceof Error ? error.message : '计划加载失败');
+    });
+    return () => { active = false; };
+  }, [accountId, defaultPlanId, editingEntry, selectedAccountKind, form, loadQuote, message]);
 
   const submit = async (): Promise<void> => {
+    if (!strategyReady) return;
     const values = await form.validateFields();
     const symbol = values.symbol.trim().toUpperCase();
     if (!editingEntry && (!resolved || resolved.symbol !== symbol || resolving)) {
@@ -207,6 +257,8 @@ function PortfolioLedgerModalContent({
           fees: values.fees ?? 0,
           tradeAt: tradeAtToIso(values.tradeAt),
           note: values.note?.trim(),
+          strategyAllocations: values.strategyAllocations,
+
           chartSnapshot: attachedSnapshot ?? null,
         });
         void message.success('流水已更新');
@@ -224,15 +276,18 @@ function PortfolioLedgerModalContent({
           fees: values.fees ?? 0,
           tradeAt: tradeAtToIso(values.tradeAt),
           note: values.note?.trim(),
+          strategyAllocations: values.strategyAllocations,
+          planId: values.planId,
           chartSnapshot: attachedSnapshot ?? null,
           source: 'manual',
         });
         void message.success(values.side === 'buy' ? '买入记录已保存' : '卖出记录已保存');
       }
 
+      void refreshTradingSystems();
+      void invalidateWorkspaceData();
       onSaved();
       onClose();
-
     } catch (reason) {
       void message.error(reason instanceof Error ? reason.message : '保存失败');
     } finally {
@@ -282,17 +337,18 @@ function PortfolioLedgerModalContent({
 
   return (
     <Modal
-      title={editingEntry ? '编辑持仓流水' : '录入持仓流水'}
+      title={editingEntry ? '编辑交易流水' : '录入交易流水'}
       open={open}
       okText="保存"
       cancelText="取消"
       confirmLoading={saving}
-      okButtonProps={{ disabled: capturing }}
+      okButtonProps={{ disabled: !strategyReady || capturing }}
       onCancel={onClose}
       onOk={() => void submit()}
       destroyOnHidden
       width={680}
     >
+      <p className="dialog-intro">每笔交易同步更新持仓，并自动归入交易回合；全部卖出后进入待复盘。</p>
       <Form<FormValues> form={form} layout="vertical" className="trading-form portfolio-ledger-form">
         <Form.Item label="交易账户" name="accountId" rules={[{ required: true, message: '请选择账户' }]}>
           <AccountSelect disabled={Boolean(editingEntry)} />
@@ -414,16 +470,39 @@ function PortfolioLedgerModalContent({
         <Form.Item label="交易 K 线快照">
           <div className="ledger-chart-snapshot">
             <div className="ledger-chart-snapshot-actions">
-              <Button icon={<CameraOutlined />} loading={capturing} disabled={!snapshotReady || saving} onClick={() => void captureSnapshot()}>
+              <Button
+                icon={<CameraOutlined />}
+                loading={capturing}
+                disabled={!snapshotReady || saving}
+                onClick={() => void captureSnapshot()}
+              >
                 {attachedSnapshot ? '重新生成快照' : '交易 K 线快照'}
               </Button>
-              <span>{snapshotReady ? '加载历史买卖点及本次交易后自动截图' : '请先填写账户、标的、方向、数量、成交价和成交时间'}</span>
+              <span>
+                {snapshotReady ? '加载历史买卖点及本次交易后自动截图' : '请先填写账户、标的、方向、数量、成交价和成交时间'}
+              </span>
             </div>
             {attachedSnapshot ? <Image src={attachedSnapshot} alt="本笔交易的 K 线快照" /> : null}
             {snapshot && !attachedSnapshot ? <span>交易信息已变更，请重新生成快照。</span> : null}
           </div>
         </Form.Item>
 
+        {!editingEntry ? (
+          <Form.Item label="关联交易计划" name="planId">
+            <PlanStrategySelect onVersion={() => form.setFieldValue('strategyAllocations', undefined)} />
+          </Form.Item>
+        ) : null}
+        <Form.Item label="交易策略与下单依据" name="strategyAllocations">
+          <StrategyAllocationField
+            quantity={quantity}
+            accountId={accountId ?? editingEntry?.accountId}
+            symbol={resolved?.symbol ?? editingEntry?.symbol}
+            side={side}
+            venue={resolved?.venue ?? editingEntry?.venue}
+            editingTradeId={editingEntry ? `ledger:${editingEntry.id}` : undefined}
+            onReady={setStrategyReady}
+          />
+        </Form.Item>
         <Form.Item label="备注" name="note">
           <Input.TextArea rows={2} maxLength={500} placeholder="可选" />
         </Form.Item>

@@ -1,4 +1,6 @@
+import type { SystemApi } from './trading-system/types';
 import type { AlertEvent, AlertEventUserAction } from './alerts/event-types';
+import type { CreateChartAlertsInput, MovingAverageAlert } from './alerts/chart-alerts';
 import type { CompanyAssistantAskInput, CompanyAssistantResult } from './ai/company-assistant';
 import type { FundProfileSummary } from './market/fund-profile';
 import type { IntradayResult } from './market/types';
@@ -134,7 +136,7 @@ export type TradeAlertRole = 'entry' | 'stop' | 'target' | 'custom';
 export type TradeAlertStatus = 'active' | 'triggered' | 'completed' | 'disabled';
 
 export interface TradeAlert {
-  movingAverage?: import('./alerts/chart-alerts').MovingAverageAlert;
+  movingAverage?: MovingAverageAlert;
   id: string;
   planId: string | null;
   symbol: string;
@@ -150,7 +152,7 @@ export interface TradeAlert {
 }
 
 export interface CreateTradeAlertInput {
-  movingAverage?: import('./alerts/chart-alerts').MovingAverageAlert;
+  movingAverage?: MovingAverageAlert;
   symbol: string;
   title: string;
   condition: TradeAlertCondition;
@@ -447,6 +449,7 @@ export type {
 } from './backup/types';
 
 export interface DesktopApi {
+  tradingSystem: SystemApi;
   system: {
     health: () => Promise<HealthResult>;
     openExternal: (url: string) => Promise<void>;
@@ -470,7 +473,7 @@ export interface DesktopApi {
   alerts: {
     list: () => Promise<TradeAlert[]>;
     create: (input: CreateTradeAlertInput) => Promise<TradeAlert>;
-    createChart: (input: import('./alerts/chart-alerts').CreateChartAlertsInput) => Promise<TradeAlert[]>;
+    createChart: (input: CreateChartAlertsInput) => Promise<TradeAlert[]>;
     setStatus: (id: string, status: TradeAlertStatus) => Promise<TradeAlert>;
     evaluatePrice: (symbol: string, price: number) => Promise<QuoteEvaluationResult>;
     listEvents: (limit?: number) => Promise<AlertEvent[]>;

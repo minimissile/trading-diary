@@ -21,6 +21,7 @@ import { useEffect, useState } from 'react';
 const navItems = [
   { key: 'today', label: '今日指挥台', icon: DashboardOutlined },
   { key: 'plans', label: '计划工作台', icon: ProjectOutlined },
+  { key: 'tradingSystems', label: '交易策略', icon: SafetyCertificateOutlined },
   { key: 'watchlist', label: '自选股', icon: StarOutlined },
   { key: 'stockStrategy', label: '策略选股', icon: FundOutlined },
   { key: 'quantResearch', label: '量化研究', icon: ExperimentOutlined },
@@ -100,12 +101,10 @@ export function AppSidebar({ activeKey, alertCount, collapsed, onSelect }: AppSi
         >
           <InfoCircleOutlined className="nav-icon" aria-hidden="true" />
           <span className="nav-label">关于我们</span>
-        </button>
-        <div className="sidebar-footer-meta">
           <span className="sidebar-version" title={appVersion ? `版本 ${appVersion}` : undefined}>
             {appVersion ? `v${appVersion}` : '—'}
           </span>
-        </div>
+        </button>
       </div>
     </aside>
   );

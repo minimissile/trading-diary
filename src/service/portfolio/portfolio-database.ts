@@ -212,7 +212,7 @@ export class PortfolioDatabase {
 
   addLedgerEntry(input: CreatePortfolioLedgerInput): PortfolioLedgerEntry {
     return this.systems.transaction(() => {
-      const before = this.systems.snapshot();
+      const before = this.systems.snapshot(false);
       const record = this.insertLedgerEntry(input);
       this.systems.recordTrade(`ledger:${record.id}`, input.strategyAllocations, input.planId, input.strategyVersionId);
       this.systems.assertNoNewIssues(before);
@@ -281,7 +281,7 @@ export class PortfolioDatabase {
 
   updateLedgerEntry(id: string, input: UpdatePortfolioLedgerInput): PortfolioLedgerEntry {
     return this.systems.transaction(() => {
-      const before = this.systems.snapshot();
+      const before = this.systems.snapshot(false);
       const old = this.getLedgerEntry(id);
       const assigned = before.allocations.filter(a => a.tradeId === `ledger:${id}`);
       if (input.quantity !== undefined && input.quantity !== old.quantity && assigned.length && !input.strategyAllocations)
@@ -335,7 +335,7 @@ export class PortfolioDatabase {
   deleteLedgerEntry(id: string): PortfolioLedgerEntry {
     const existing = this.getLedgerEntry(id);
     this.systems.transaction(() => {
-      const before = this.systems.snapshot();
+      const before = this.systems.snapshot(false);
       this.db.prepare('DELETE FROM portfolio_ledger WHERE id = ?').run(id);
       this.systems.assertNoNewIssues(before);
       this.systems.audit('删除成交', JSON.stringify(existing));

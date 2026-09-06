@@ -31,6 +31,7 @@ import type {
 import type {
   AssetStats,
   CreateTradeAlertInput,
+  CreateChartAlertsInput,
   CompanyAssistantAskInput,
   CompanyAssistantResult,
   CreateTradeReviewInput,
@@ -76,6 +77,7 @@ import type {
 import type { WatchlistPoolId } from './watchlist/types';
 import type { PersonalWatchlistMethods } from './watchlist/personal';
 import type { LonghubangMethods } from './longhubang/types';
+import type { TradingSystemMethods } from './trading-system/types';
 import type { StockStrategyMethods } from './strategy/types';
 import type { QuantResearchMethods } from './quant-research/types';
 import type {
@@ -135,7 +137,7 @@ import type {
 import type { BackupExportInput, BackupExportResult, BackupImportInput, BackupImportResult } from './backup/types';
 
 export interface ServiceContract
-  extends PersonalWatchlistMethods, LonghubangMethods, StockStrategyMethods, QuantResearchMethods {
+  extends TradingSystemMethods, PersonalWatchlistMethods, LonghubangMethods, StockStrategyMethods, QuantResearchMethods {
   'system.health': {
     params: Record<string, never>;
     result: HealthResult;
@@ -177,7 +179,7 @@ export interface ServiceContract
     result: TradeAlert;
   };
   'alerts.createChart': {
-    params: import('./alerts/chart-alerts').CreateChartAlertsInput;
+    params: CreateChartAlertsInput;
     result: TradeAlert[];
   };
   'alerts.setStatus': {
@@ -682,10 +684,7 @@ export interface ServiceContract
   };
 }
 
-export type ServiceStreamMethod =
-  | 'companyAssistant.askStream'
-  | 'reviews.generateAiDraftStream'
-  | 'llm.debugRunStream';
+export type ServiceStreamMethod = 'companyAssistant.askStream' | 'reviews.generateAiDraftStream' | 'llm.debugRunStream';
 
 export type ServiceStreamParams = {
   'companyAssistant.askStream': CompanyAssistantAskInput;
@@ -732,5 +731,4 @@ export type ServiceToMainMessage =
   | { type: 'service:fatal'; message: string };
 
 export type ServicePushEvent =
-  | { type: 'quotes'; snapshot: WatchlistQuoteSnapshot }
-  | { type: 'alerts-triggered'; events: AlertEvent[] };
+  { type: 'quotes'; snapshot: WatchlistQuoteSnapshot } | { type: 'alerts-triggered'; events: AlertEvent[] };
