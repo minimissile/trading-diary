@@ -18,7 +18,7 @@ import { registerWorkspaceHandlers } from './handlers/workspace.handlers';
 import { notifyDueSipOccurrences, notifyLofArbitrageAlerts, notifyTriggeredAlerts } from './notifications';
 import { activeStreamCancels, IPC_PUSH_CHANNELS } from './shared';
 
-const ALERT_POLL_INTERVAL_MS = 60_000;
+const SIP_SCAN_INTERVAL_MS = 60_000;
 const LOF_POLL_INTERVAL_MS = 180_000;
 
 export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost, updater: UpdateManager): () => void {
@@ -37,12 +37,14 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
   registerLofArbitrageHandlers(context);
   registerUpdaterHandlers(context);
 
+  const unsubscribeQuotes = service.subscribe((event) => {
+    if (window.isDestroyed()) return;
+    if (event.type === 'quotes') window.webContents.send(ipcChannels.watchlistQuotesChanged, event.snapshot);
+    if (event.type === 'alerts-triggered') notifyTriggeredAlerts(window, event.events);
+  });
+
   const pollBackgroundTasks = (): void => {
     if (window.isDestroyed()) return;
-    void service
-      .request('alerts.pollActive', {})
-      .then((result) => notifyTriggeredAlerts(window, result.newlyTriggered))
-      .catch(() => undefined);
     void service
       .request('sip.scanDue', {})
       .then((result) => notifyDueSipOccurrences(window, result.newlyDueOccurrences))
@@ -53,7 +55,7 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
       .catch(() => undefined);
   };
 
-  const alertPollTimer = setInterval(pollBackgroundTasks, ALERT_POLL_INTERVAL_MS);
+  const sipScanTimer = setInterval(pollBackgroundTasks, SIP_SCAN_INTERVAL_MS);
   const lofPollTimer = setInterval(() => {
     if (window.isDestroyed()) return;
     void service
@@ -68,9 +70,10 @@ export function registerIpcHandlers(window: BrowserWindow, service: ServiceHost,
   });
 
   return () => {
-    clearInterval(alertPollTimer);
+    clearInterval(sipScanTimer);
     clearInterval(lofPollTimer);
     unsubscribeUpdater();
+    unsubscribeQuotes();
     for (const streamId of [...activeStreamCancels.keys()]) {
       activeStreamCancels.get(streamId)?.();
       activeStreamCancels.delete(streamId);

@@ -9,6 +9,7 @@ import type {
   UpdateState,
 } from '../shared/api.types';
 import { ipcChannels } from '../shared/ipc-channels';
+import type { WatchlistQuoteSnapshot } from '../shared/market/quote-stream';
 
 function startLlmStream<T>(
   invokeChannel: string,
@@ -188,6 +189,12 @@ const desktopApi: DesktopApi = {
       ipcRenderer.invoke(ipcChannels.marketListKlines, { symbol, period, adjust, limit, beforeTimestamp }),
   },
   watchlist: {
+    getQuotes: (reconnect) => ipcRenderer.invoke(ipcChannels.watchlistGetQuotes, { reconnect }),
+    onQuotes: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, snapshot: WatchlistQuoteSnapshot): void => listener(snapshot);
+      ipcRenderer.on(ipcChannels.watchlistQuotesChanged, handler);
+      return () => ipcRenderer.removeListener(ipcChannels.watchlistQuotesChanged, handler);
+    },
     listPersonal: () => ipcRenderer.invoke(ipcChannels.watchlistListPersonal),
     add: (input) => ipcRenderer.invoke(ipcChannels.watchlistAdd, input),
     update: (id, changes) => ipcRenderer.invoke(ipcChannels.watchlistUpdate, { id, changes }),

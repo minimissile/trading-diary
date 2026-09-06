@@ -99,6 +99,22 @@ export function parseSelectionPayload(
     if (failedStatus || failedCode || item.success === false || item.isError === true || item.error) {
       throw new Error('平台返回查询失败，请检查账号权限、额度和选股条件后重试');
     }
+    // Miaoxiang returns sheets as parallel column labels and cell arrays.
+    if (
+      Array.isArray(item.columns) &&
+      item.columns.every((column): column is string => typeof column === 'string') &&
+      item.columns.some((column) => codeField.test(cleanLabel(column)))
+    ) {
+      const columns = item.columns;
+      if (!Array.isArray(item.items)) throw new Error('平台股票表格数据格式异常，请稍后重试');
+      recognized = true;
+      for (const cells of item.items.slice(0, 3000)) {
+        if (!Array.isArray(cells) || cells.length !== columns.length)
+          throw new Error('平台股票表格列数与数据不一致，请稍后重试');
+        rows.push(Object.fromEntries(columns.map((column, index) => [column, cells[index]])));
+      }
+      return;
+    }
     const hasNestedData = ['data', 'datas', 'rows', 'result', 'content'].some(
       (field) => Array.isArray(item[field]) || object(item[field]) !== null,
     );

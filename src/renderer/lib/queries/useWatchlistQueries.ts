@@ -3,33 +3,24 @@ import type { WatchlistPoolId, WatchlistPoolMeta, WatchlistPoolSnapshot } from '
 import { PORTFOLIO_QUOTE_STALE_MS } from '../query-client';
 import { queryKeys } from './keys';
 import type { PersonalWatchlistItem } from '../../../shared/watchlist/personal';
-import { marketLookupKey } from '../../../shared/market/instrument-id';
+import { instrumentPositionKey } from '../../../shared/market/instrument-id';
+import { useLiveQuoteSnapshot } from './useLiveQuoteSnapshot';
 
 export function usePersonalWatchlistQuery() {
   return useQuery({
     queryKey: queryKeys.watchlist.personal(),
     queryFn: () => window.desktop.watchlist.listPersonal(),
-    refetchInterval: PORTFOLIO_QUOTE_STALE_MS,
   });
 }
 
-export function useWatchlistQuotesQuery(items: PersonalWatchlistItem[], enabled = true) {
-  const symbols = items.map(marketLookupKey).sort();
-  return useQuery({
-    queryKey: queryKeys.watchlist.quotes(symbols),
-    queryFn: async () => {
-      const batches = [];
-      for (let offset = 0; offset < symbols.length; offset += 20) {
-        batches.push(window.desktop.market.getQuotes(symbols.slice(offset, offset + 20)));
-      }
-      return (await Promise.all(batches)).flat();
-    },
-    enabled: enabled && symbols.length > 0,
-    placeholderData: undefined,
-    staleTime: PORTFOLIO_QUOTE_STALE_MS,
-    refetchInterval: PORTFOLIO_QUOTE_STALE_MS,
-    refetchIntervalInBackground: false,
-  });
+export function useWatchlistQuotesQuery(items: PersonalWatchlistItem[]) {
+  const query = useLiveQuoteSnapshot();
+  const keys = new Set(items.map(instrumentPositionKey));
+  return {
+    ...query,
+    data: query.data?.quotes.filter((quote) => keys.has(instrumentPositionKey(quote))),
+    subscriptions: query.data?.subscriptions.filter((subscription) => keys.has(subscription.key)) ?? [],
+  };
 }
 
 export function useTrackingLogsQuery(itemId: string) {

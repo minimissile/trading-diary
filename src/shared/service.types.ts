@@ -1,3 +1,4 @@
+import type { WatchlistQuoteSnapshot } from './market/quote-stream';
 import type {
   PortfolioLedgerEntry,
   PortfolioPnlCalendarSyncResult,
@@ -717,5 +718,10 @@ export type MainToServiceMessage =
 export type ServiceToMainMessage =
   | { type: 'service:ready' }
   | { type: 'service:response'; response: ServiceResponse }
+  | { type: 'service:push'; event: ServicePushEvent }
   | { type: 'service:stream-event'; streamId: string; event: ServiceStreamEvent }
   | { type: 'service:fatal'; message: string };
+
+export type ServicePushEvent =
+  | { type: 'quotes'; snapshot: WatchlistQuoteSnapshot }
+  | { type: 'alerts-triggered'; events: AlertEvent[] };

@@ -72,6 +72,8 @@ export const ipcChannels = {
   marketListKlines: 'desktop:market:list-klines',
   watchlistListPools: 'desktop:watchlist:list-pools',
   watchlistListPersonal: 'desktop:watchlist:listPersonal',
+  watchlistGetQuotes: 'desktop:watchlist:getQuotes',
+  watchlistQuotesChanged: 'desktop:watchlist:quotesChanged',
   watchlistAdd: 'desktop:watchlist:add',
   watchlistUpdate: 'desktop:watchlist:update',
   watchlistRemove: 'desktop:watchlist:remove',

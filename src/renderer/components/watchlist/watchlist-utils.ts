@@ -4,9 +4,11 @@ import type { MarketQuote } from '../../../shared/market/types';
 import type { PersonalWatchlistItem } from '../../../shared/watchlist/personal';
 import { queryClient } from '../../lib/query-client';
 import { queryKeys } from '../../lib/queries/keys';
+import { canEvaluatePushedQuote } from '../../../shared/market/quote-stream';
 
 export function isWatchlistQuoteFresh(quote: MarketQuote | undefined): boolean {
   if (!quote || quote.price === null || !Number.isFinite(quote.price) || quote.price <= 0) return false;
+  if (quote.streamState) return quote.streamState === 'live';
   const age = Date.now() - Date.parse(quote.fetchedAt);
   return age >= -5000 && age < 120_000;
 }
@@ -14,6 +16,7 @@ export function isWatchlistQuoteFresh(quote: MarketQuote | undefined): boolean {
 export function hasReachedReminder(item: PersonalWatchlistItem, quote: MarketQuote | undefined): boolean {
   const reminder = item.reminder;
   if (!reminder || !['active', 'triggered'].includes(reminder.status) || !isWatchlistQuoteFresh(quote)) return false;
+  if (quote?.streamState && !canEvaluatePushedQuote(quote)) return false;
   return reminder.condition === 'at_or_above' ? quote!.price! >= reminder.targetPrice : quote!.price! <= reminder.targetPrice;
 }
 

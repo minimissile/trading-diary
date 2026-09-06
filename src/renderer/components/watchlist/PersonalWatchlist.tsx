@@ -3,6 +3,7 @@ import { Alert, Button, Dropdown, Empty, Input, Segmented, Select, Space, Table,
 import type { ColumnsType } from 'antd/es/table';
 import { MoreOutlined, ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import type { MarketQuote } from '../../../shared/market/types';
+import type { QuoteSubscription } from '../../../shared/market/quote-stream';
 import type { PersonalWatchlistItem, WatchlistGroup } from '../../../shared/watchlist/personal';
 import { instrumentPositionKey } from '../../../shared/market/instrument-id';
 import { labelForVenue } from '../../../shared/market/venues';
@@ -16,6 +17,7 @@ export function PersonalWatchlist({
   items,
   groups,
   quotes,
+  subscriptions,
   loading,
   refreshing,
   quoteError,
@@ -26,6 +28,7 @@ export function PersonalWatchlist({
   items: PersonalWatchlistItem[];
   groups: WatchlistGroup[];
   quotes: MarketQuote[];
+  subscriptions: QuoteSubscription[];
   loading: boolean;
   refreshing: boolean;
   quoteError: Error | null;
@@ -62,6 +65,8 @@ export function PersonalWatchlist({
     });
   const manualMoves = sort === 'manual' && !search.trim() && effectiveGroupId === 'all' && filter !== 'reached';
   const unavailable = items.filter((item) => !isWatchlistQuoteFresh(quoteFor(item))).length;
+  const connected = subscriptions.filter((subscription) => subscription.state === 'live').length;
+  const subscriptionMap = new Map(subscriptions.map((subscription) => [subscription.key, subscription]));
   const columns: ColumnsType<PersonalWatchlistItem> = [
     {
       title: '',
@@ -108,12 +113,28 @@ export function PersonalWatchlist({
       width: 142,
       render: (_, row) => {
         const quote = quoteFor(row);
+        const subscription = subscriptionMap.get(instrumentPositionKey(row));
         return (
-          <Tooltip title={quote ? `行情获取时间：${formatDateTime(quote.fetchedAt)}` : '行情暂不可用，可重试刷新'}>
+          <Tooltip
+            title={
+              subscription?.message ??
+              (quote
+                ? `报价时间：${formatDateTime(quote.quotedAt ?? quote.fetchedAt)}；接收时间：${formatDateTime(quote.fetchedAt)}`
+                : '正在等待行情推送')
+            }
+          >
             <div className="watchlist-price-cell">
               <strong>{quote?.price == null ? '—' : formatPrice(quote.price)}</strong>
               <ValueDisplay kind="percent" value={quote?.changePercent ?? null} />
-              {!isWatchlistQuoteFresh(quote) ? <small>{quote ? '行情已过期' : '暂无行情'}</small> : null}
+              {!isWatchlistQuoteFresh(quote) ? (
+                <small>
+                  {subscription?.state === 'reconnecting'
+                    ? '连接中断 · 自动重连'
+                    : subscription?.state === 'unsupported'
+                      ? '暂不支持推送'
+                      : '等待行情推送'}
+                </small>
+              ) : null}
             </div>
           </Tooltip>
         );
@@ -271,9 +292,14 @@ export function PersonalWatchlist({
             观察清单 <span>{visible.length}</span>
           </h2>
           <Space>
+            {items.length ? (
+              <Tag color={connected === items.length ? 'success' : 'processing'}>
+                行情推送 {connected}/{items.length}
+              </Tag>
+            ) : null}
             <Button onClick={() => setManageGroups(true)}>管理分组</Button>
             <Button icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>
-              刷新行情
+              重新连接
             </Button>
           </Space>
         </div>
@@ -323,13 +349,16 @@ export function PersonalWatchlist({
           <Alert
             type="warning"
             showIcon
-            title="行情刷新失败，已保存的自选与日志仍可查看"
+            title="行情服务连接失败，已保存的自选与日志仍可查看"
             description={quoteError.message}
             action={<Button onClick={onRefresh}>重试</Button>}
           />
         ) : unavailable && !refreshing ? (
-          <p className="watchlist-sync-note">{unavailable} 只标的行情缺失或已过期，价格条件暂不判断。</p>
+          <p className="watchlist-sync-note">{unavailable} 只标的正在等待推送或重新连接，断线期间价格条件暂停判断。</p>
         ) : null}
+        <p className="watchlist-sync-note">
+          应用运行期间持续监听，切换页面不影响价格提醒；休市显示最近报价，提醒仅使用新鲜报价。
+        </p>
         <Table<PersonalWatchlistItem>
           className="watchlist-table"
           columns={columns}

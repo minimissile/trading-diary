@@ -2,7 +2,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { PROMPT_IDS } from '../shared/llm/prompt-id';
 import { LlmError } from '../shared/llm/errors';
-import type { ServiceRequest, ServiceStreamEvent, ServiceStreamMethod } from '../shared/service.types';
+import type { ServicePushEvent, ServiceRequest, ServiceStreamEvent, ServiceStreamMethod } from '../shared/service.types';
 import { ImageStore } from './assets/image-store';
 import { AppDatabase } from './database/database';
 import { debugRunStream, previewPrompt } from './llm/debug-service';
@@ -21,7 +21,7 @@ import { LicenseService } from './license/license-service';
 import { LicenseError } from '../shared/license/errors';
 import { BackupService } from './backup/backup-service';
 import { ExecutionImportService } from './import/execution-import-service';
-import { pollActiveAlerts } from './alerts/alert-poll-service';
+import { RealtimeQuoteService } from './market/realtime-quote-service';
 import { createLofArbitrageService, type LofArbitrageService } from './lof-arbitrage/lof-arbitrage-service';
 import { pollLofArbitrage } from './lof-arbitrage/lof-poll-service';
 import { createSipService, type SipService } from './sip/sip-service';
@@ -117,8 +117,13 @@ export class AppService {
   private readonly lofArbitrageService: LofArbitrageService;
   private readonly longhubangService: LonghubangService;
   private readonly accessLockStore: AccessLockStore;
+  private readonly realtimeQuotes: RealtimeQuoteService;
 
-  constructor(dataDir: string, appVersion: string) {
+  constructor(
+    dataDir: string,
+    appVersion: string,
+    private readonly emit: (event: ServicePushEvent) => void = () => undefined,
+  ) {
     this.dataDir = dataDir;
     this.database = new AppDatabase(path.join(dataDir, 'database', 'app.sqlite'));
     this.images = new ImageStore(dataDir, this.database);
@@ -140,13 +145,37 @@ export class AppService {
     this.lofArbitrageService = createLofArbitrageService(this.database);
     this.longhubangService = new LonghubangService(this.database.longhubang);
     this.accessLockStore = new AccessLockStore(dataDir);
+    this.realtimeQuotes = new RealtimeQuoteService(this.database, emit);
+    this.realtimeQuotes.sync();
   }
 
   close(): void {
+    this.realtimeQuotes.close();
     this.database.close();
   }
 
   async handle(request: ServiceRequest): Promise<unknown> {
+    const result = await this.handleRequest(request);
+    if (
+      [
+        'watchlist.add',
+        'watchlist.remove',
+        'watchlist.setReminder',
+        'alerts.create',
+        'alerts.setStatus',
+        'alerts.evaluatePrice',
+        'plans.create',
+        'plans.setStatus',
+      ].includes(request.method)
+    ) {
+      this.realtimeQuotes.sync();
+      const evaluated = this.realtimeQuotes.evaluateCached();
+      if (evaluated.newlyTriggered.length) this.emit({ type: 'alerts-triggered', events: evaluated.newlyTriggered });
+    }
+    return result;
+  }
+
+  private async handleRequest(request: ServiceRequest): Promise<unknown> {
     switch (request.method) {
       case 'quantResearch.toolState':
         return this.getResearchWorkbench().state(request.params.kind);
@@ -298,6 +327,8 @@ export class AppService {
         return watchlistService.listPools();
       case 'watchlist.listPersonal':
         return { items: this.database.watchlist.list(), groups: this.database.watchlist.listGroups() };
+      case 'watchlist.getQuotes':
+        return request.params.reconnect ? this.realtimeQuotes.reconnect() : this.realtimeQuotes.snapshot();
       case 'watchlist.add': {
         const instrument = await marketService.resolve(request.params.symbol);
         const existing = this.database.watchlist.find(instrument.symbol, instrument.venue);
@@ -435,7 +466,7 @@ export class AppService {
       case 'backup.export':
         return this.backupService.exportBackup(request.params);
       case 'backup.import':
-        return this.backupService.importBackup(request.params, () => this.database.close());
+        return this.backupService.importBackup(request.params, () => this.close());
       case 'episodes.list':
         return this.database.episodes.listEpisodes(request.params.accountId);
       case 'episodes.get':
@@ -463,7 +494,7 @@ export class AppService {
       case 'alerts.setEventAction':
         return this.database.alertEvents.setUserAction(request.params.id, request.params.action);
       case 'alerts.pollActive':
-        return pollActiveAlerts(this.database);
+        return this.realtimeQuotes.evaluateCached();
       case 'sip.listPlans':
         return this.sipService.listPlans(request.params.statuses);
       case 'sip.getPlan':

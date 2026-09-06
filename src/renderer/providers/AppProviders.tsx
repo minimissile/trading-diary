@@ -6,6 +6,7 @@ import { queryClient } from '../lib/query-client';
 import { QueryWorkspaceSync } from '../lib/queries';
 import { appTheme } from '../theme';
 import { ReminderSoundListener } from '../components/ReminderSoundListener';
+import { QuoteStreamSync } from '../lib/queries/QuoteStreamSync';
 
 const waveConfig = {
   disabled: true,
@@ -19,6 +20,7 @@ export function AppProviders({ children }: PropsWithChildren): React.JSX.Element
   return (
     <QueryClientProvider client={queryClient}>
       <QueryWorkspaceSync />
+      <QuoteStreamSync />
       <ReminderSoundListener />
       <ConfigProvider
         csp={cspConfig}

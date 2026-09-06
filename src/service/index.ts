@@ -19,7 +19,7 @@ parentPort.on('message', (event: { data: MainToServiceMessage }) => {
 
   if (message.type === 'service:init') {
     try {
-      service = new AppService(message.dataDir, message.appVersion);
+      service = new AppService(message.dataDir, message.appVersion, (event) => post({ type: 'service:push', event }));
       post({ type: 'service:ready' });
     } catch (error) {
       post({

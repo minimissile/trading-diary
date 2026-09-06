@@ -1,3 +1,4 @@
+import type { WatchlistQuoteSnapshot } from '../market/quote-stream';
 import type { TradeAlertCondition, TradeAlertStatus } from '../api.types';
 import type { InstrumentKind } from '../market/types';
 import type { InstrumentVenue, QuoteCurrency } from '../market/venues';
@@ -69,6 +70,7 @@ export interface PersonalWatchlistSnapshot {
   groups: WatchlistGroup[];
 }
 export interface PersonalWatchlistMethods {
+  'watchlist.getQuotes': { params: { reconnect?: boolean }; result: WatchlistQuoteSnapshot };
   'watchlist.listPersonal': { params: Record<string, never>; result: PersonalWatchlistSnapshot };
   'watchlist.add': { params: AddWatchlistItemInput; result: { item: PersonalWatchlistItem; alreadyExists: boolean } };
   'watchlist.update': { params: { id: string; changes: WatchlistItemChanges }; result: PersonalWatchlistItem };
@@ -82,6 +84,8 @@ export interface PersonalWatchlistMethods {
   'watchlist.setReminder': { params: SetWatchlistReminderInput; result: PersonalWatchlistItem };
 }
 export interface PersonalWatchlistApi {
+  getQuotes: (reconnect?: boolean) => Promise<WatchlistQuoteSnapshot>;
+  onQuotes: (listener: (snapshot: WatchlistQuoteSnapshot) => void) => () => void;
   listPersonal: () => Promise<PersonalWatchlistSnapshot>;
   add: (input: AddWatchlistItemInput) => Promise<{ item: PersonalWatchlistItem; alreadyExists: boolean }>;
   update: (id: string, changes: WatchlistItemChanges) => Promise<PersonalWatchlistItem>;

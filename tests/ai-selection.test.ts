@@ -100,6 +100,50 @@ describe('platform stock selection', () => {
     expect(result.stocks[0]?.symbol).toBe('600036');
   });
 
+  it('parses captured Miaoxiang columns/items sheets, preserving leading zeros, dates and units', () => {
+    const columns = ['序号', '代码', '名称', '最新价(元)-2026.09.04', '涨跌幅(%)-2026.09.04', '成交额(元)-2026.09.04'];
+    const payload = {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            data: [
+              {
+                columns,
+                items: [
+                  ['1', '688808', '联讯仪器', '2465.00', '-2.49', '22.30亿'],
+                  ['2', '688498', '源杰科技', '1466.00', '-2.79', '39.26亿'],
+                  ['7', '002371', '北方华创', '638.17', '-2.69', '43.90亿'],
+                ],
+                meta: {},
+                sheetName: '股价大于500元的A股股票，返回股票代码和股票简称',
+              },
+            ],
+          }),
+        },
+      ],
+      isError: false,
+    };
+    const result = parseSelectionPayload(payload, 30);
+    expect(result.stocks.map(({ symbol, name }) => ({ symbol, name }))).toEqual([
+      { symbol: '688808', name: '联讯仪器' },
+      { symbol: '688498', name: '源杰科技' },
+      { symbol: '002371', name: '北方华创' },
+    ]);
+    expect(result.stocks[0]?.metrics).toContainEqual({ label: '最新价(元)-2026.09.04', value: '2465.00' });
+    expect(result.stocks[0]?.metrics).toContainEqual({ label: '成交额(元)-2026.09.04', value: '22.30亿' });
+    expect(parseSelectionPayload(payload, 1).warnings.join()).toContain('前 1 只');
+  });
+
+  it('distinguishes empty Miaoxiang results from malformed stock sheets', () => {
+    const mcp = (data: unknown) => ({ content: [{ type: 'text', text: JSON.stringify({ data }) }], isError: false });
+    expect(parseSelectionPayload(mcp([]), 30).stocks).toEqual([]);
+    expect(parseSelectionPayload(mcp([{ columns: ['代码', '名称'], items: [] }]), 30).stocks).toEqual([]);
+    expect(() => parseSelectionPayload(mcp([{ columns: ['代码', '名称'] }]), 30)).toThrow('表格数据格式异常');
+    expect(() => parseSelectionPayload(mcp([{ columns: ['代码', '名称'], items: [['600519']] }]), 30)).toThrow('列数');
+    expect(() => parseSelectionPayload(mcp([{ columns: ['价格'], items: [['600519']] }]), 30)).toThrow('可识别');
+  });
+
   it('reports HTTP and business failures, never echoing a key', async () => {
     const request = vi
       .fn<typeof fetch>()
@@ -130,7 +174,11 @@ describe('platform stock selection', () => {
       expect(init?.headers).not.toHaveProperty('Authorization');
       if (body.method === 'notifications/initialized') return new Response(null, { status: 202 });
       if (body.method === 'tools/list')
-        return json({ jsonrpc: '2.0', id: body.id, result: { tools: [mxScreener, { name: 'buy_order', description: '买入委托' }] } });
+        return json({
+          jsonrpc: '2.0',
+          id: body.id,
+          result: { tools: [mxScreener, { name: 'buy_order', description: '买入委托' }] },
+        });
       expect(body.params).toEqual({ name: 'mx_stocks_screener', arguments: { query: input.query } });
       const payload = {
         jsonrpc: '2.0',

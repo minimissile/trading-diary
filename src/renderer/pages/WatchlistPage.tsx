@@ -7,6 +7,7 @@ import { WatchlistAddModal } from '../components/watchlist/WatchlistAddModal';
 import { TrackingDrawer } from '../components/watchlist/TrackingDrawer';
 import { StrategyWatchlist } from './StrategyWatchlist';
 import { instrumentPositionKey } from '../../shared/market/instrument-id';
+import { reconnectWatchlistQuotes } from '../lib/queries/useLiveQuoteSnapshot';
 
 export function WatchlistPage(): React.JSX.Element {
   const [view, setView] = useState<'personal' | 'strategy'>('personal');
@@ -15,7 +16,7 @@ export function WatchlistPage(): React.JSX.Element {
   const personal = usePersonalWatchlistQuery();
   const items = personal.data?.items ?? [];
   const groups = personal.data?.groups ?? [];
-  const quotes = useWatchlistQuotesQuery(items, view === 'personal' || selectedId !== null);
+  const quotes = useWatchlistQuotesQuery(items);
   const selected = items.find((item) => item.id === selectedId);
 
   return (
@@ -61,12 +62,13 @@ export function WatchlistPage(): React.JSX.Element {
             items={items}
             groups={groups}
             quotes={quotes.data ?? []}
+            subscriptions={quotes.subscriptions}
             loading={personal.isPending}
             refreshing={quotes.isFetching}
             quoteError={quotes.error}
             onRefresh={() => {
               void personal.refetch();
-              if (items.length) void quotes.refetch();
+              if (items.length) void reconnectWatchlistQuotes().catch(() => quotes.refetch());
             }}
             onAdd={() => {
               if (personal.data && !personal.isError) setAddSeed('');

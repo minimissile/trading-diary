@@ -10,6 +10,11 @@ const changesShape = {
 };
 const idParams = z.object({ id: z.uuid() }).strict();
 export const watchlistServiceRequests = [
+  z.object({
+    id: z.uuid(),
+    method: z.literal('watchlist.getQuotes'),
+    params: z.object({ reconnect: z.boolean().optional() }).strict(),
+  }),
   z.object({ id: z.uuid(), method: z.literal('watchlist.listPersonal'), params: z.object({}).strict() }),
   z.object({
     id: z.uuid(),

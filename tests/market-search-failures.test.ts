@@ -1,20 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketSearchHit } from '../src/shared/market/types';
+import type * as EastmoneySearchModule from '../src/service/market/eastmoney/search-service';
+import type * as YahooQuoteModule from '../src/service/market/yahoo/quote-service';
 import { searchInstrumentsMulti } from '../src/service/market/market-router';
 import { searchInstrumentsScoped } from '../src/service/market/eastmoney/search-service';
 import { searchYahooInstruments } from '../src/service/market/yahoo/quote-service';
 
-vi.mock('../src/service/market/eastmoney/search-service', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/service/market/eastmoney/search-service')>(),
+vi.mock('../src/service/market/eastmoney/search-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof EastmoneySearchModule>()),
   searchInstrumentsScoped: vi.fn(),
 }));
-vi.mock('../src/service/market/yahoo/quote-service', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/service/market/yahoo/quote-service')>(),
+vi.mock('../src/service/market/yahoo/quote-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof YahooQuoteModule>()),
   searchYahooInstruments: vi.fn(),
 }));
 
-const cn: MarketSearchHit = { symbol: '600227', name: '赤天化', kind: 'stock', venue: 'SH', quoteCurrency: 'CNY', securityTypeName: '沪A', source: 'eastmoney' };
-const us: MarketSearchHit = { symbol: 'AAPL', name: 'Apple', kind: 'stock', venue: 'US', quoteCurrency: 'USD', securityTypeName: '美股', source: 'yahoo' };
+const cn: MarketSearchHit = {
+  symbol: '600227',
+  name: '赤天化',
+  kind: 'stock',
+  venue: 'SH',
+  quoteCurrency: 'CNY',
+  securityTypeName: '沪A',
+  source: 'eastmoney',
+};
+const us: MarketSearchHit = {
+  symbol: 'AAPL',
+  name: 'Apple',
+  kind: 'stock',
+  venue: 'US',
+  quoteCurrency: 'USD',
+  securityTypeName: '美股',
+  source: 'yahoo',
+};
 beforeEach(() => vi.resetAllMocks());
 
 describe('multi-market search provider failures', () => {

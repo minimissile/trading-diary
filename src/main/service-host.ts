@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { app, utilityProcess, type UtilityProcess } from 'electron';
 import serviceModulePath from '../service/index?modulePath';
+import type { WatchlistQuoteSnapshot } from '../shared/market/quote-stream';
 import type {
   MainToServiceMessage,
   ServiceContract,
@@ -11,6 +12,7 @@ import type {
   ServiceStreamParams,
   ServiceStreamResult,
   ServiceToMainMessage,
+  ServicePushEvent,
 } from '../shared/service.types';
 
 const START_TIMEOUT_MS = 15_000;
@@ -52,6 +54,18 @@ export class ServiceHost {
   private readonly pending = new Map<string, PendingRequest>();
   private readonly activeStreams = new Map<string, ActiveStream>();
   private ready = false;
+  private readonly pushListeners = new Set<(event: ServicePushEvent) => void>();
+  private pendingPushes: ServicePushEvent[] = [];
+  private latestQuotes?: WatchlistQuoteSnapshot;
+
+  subscribe(listener: (event: ServicePushEvent) => void): () => void {
+    this.pushListeners.add(listener);
+    for (const event of this.pendingPushes) listener(event);
+    this.pendingPushes = [];
+    return () => {
+      this.pushListeners.delete(listener);
+    };
+  }
 
   async start(dataDir: string): Promise<void> {
     if (this.child) return;
@@ -203,12 +217,20 @@ export class ServiceHost {
     }
 
     if (message.type === 'service:fatal') {
+      this.markQuotesUnavailable(message.message);
       this.rejectAll(new Error(message.message));
       return;
     }
 
     if (message.type === 'service:stream-event') {
       this.activeStreams.get(message.streamId)?.emit(message.event);
+      return;
+    }
+
+    if (message.type === 'service:push') {
+      if (message.event.type === 'quotes') this.latestQuotes = message.event.snapshot;
+      if (!this.pushListeners.size && message.event.type === 'alerts-triggered') this.pendingPushes.push(message.event);
+      for (const listener of this.pushListeners) listener(message.event);
       return;
     }
 
@@ -229,7 +251,18 @@ export class ServiceHost {
   private handleExit(code: number): void {
     this.child = null;
     this.ready = false;
+    this.markQuotesUnavailable('后台服务已退出，请重启应用恢复行情监听');
     this.rejectAll(new Error(`后台服务已退出，退出码：${code}`));
+  }
+
+  private markQuotesUnavailable(message: string): void {
+    if (!this.latestQuotes) return;
+    this.latestQuotes = {
+      revision: this.latestQuotes.revision + 1,
+      quotes: this.latestQuotes.quotes.map((quote) => ({ ...quote, streamState: 'reconnecting' })),
+      subscriptions: this.latestQuotes.subscriptions.map((entry) => ({ ...entry, state: 'reconnecting', message })),
+    };
+    for (const listener of this.pushListeners) listener({ type: 'quotes', snapshot: this.latestQuotes });
   }
 
   private rejectAll(error: Error): void {

@@ -8,6 +8,7 @@ export const IPC_PUSH_CHANNELS = new Set<string>([
   ipcChannels.reminderTriggered,
   ipcChannels.updateState,
   ipcChannels.llmStreamEvent,
+  ipcChannels.watchlistQuotesChanged,
 ]);
 
 export const activeStreamCancels = new Map<string, () => void>();

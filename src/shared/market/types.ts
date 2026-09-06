@@ -1,3 +1,4 @@
+import type { QuoteStreamState } from './quote-stream';
 import type { InstrumentVenue, QuoteCurrency } from './venues';
 
 /** 标的类型：A 股、场内 ETF/LOF、场外开放式基金。 */
@@ -23,6 +24,9 @@ export interface InstrumentInfo {
 }
 
 export interface MarketQuote {
+  /** 上游实际报价时间；fetchedAt 仍表示本地接收时间。 */
+  quotedAt?: string;
+  streamState?: QuoteStreamState;
   symbol: string;
   name: string;
   kind: InstrumentKind;

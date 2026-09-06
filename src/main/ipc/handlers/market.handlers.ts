@@ -6,6 +6,10 @@ import type { IpcHandlerContext } from '../types';
 import type { PersonalWatchlistMethods } from '../../../shared/watchlist/personal';
 
 export function registerMarketHandlers({ window, service }: IpcHandlerContext): void {
+  ipcMain.handle(ipcChannels.watchlistGetQuotes, (event, input: PersonalWatchlistMethods['watchlist.getQuotes']['params']) => {
+    assertTrustedSender(event, window);
+    return service.request('watchlist.getQuotes', input ?? {});
+  });
   ipcMain.handle(ipcChannels.watchlistListPersonal, (event) => {
     assertTrustedSender(event, window);
     return service.request('watchlist.listPersonal', {});
