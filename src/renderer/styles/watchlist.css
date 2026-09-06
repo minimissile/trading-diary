@@ -91,6 +91,7 @@ body[data-background] .workspace-page.watchlist-page {
 }
 .watchlist-results-heading {
   padding: 20px 24px 0;
+  flex-wrap: wrap;
 }
 .watchlist-results-heading h2 span {
   margin-left: 6px;

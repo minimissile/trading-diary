@@ -8,9 +8,10 @@ import { TrackingDrawer } from '../components/watchlist/TrackingDrawer';
 import { StrategyWatchlist } from './StrategyWatchlist';
 import { instrumentPositionKey } from '../../shared/market/instrument-id';
 import { reconnectWatchlistQuotes } from '../lib/queries/useLiveQuoteSnapshot';
+import { useChartSourceState } from '../hooks/useChartSourceState';
 
 export function WatchlistPage(): React.JSX.Element {
-  const [view, setView] = useState<'personal' | 'strategy'>('personal');
+  const [view, setView] = useChartSourceState<'personal' | 'strategy'>('watchlist:view', 'personal');
   const [addSeed, setAddSeed] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const personal = usePersonalWatchlistQuery();
@@ -64,6 +65,7 @@ export function WatchlistPage(): React.JSX.Element {
             quotes={quotes.data ?? []}
             subscriptions={quotes.subscriptions}
             loading={personal.isPending}
+            chartDisabled={personal.isPending || personal.isError}
             refreshing={quotes.isFetching}
             quoteError={quotes.error}
             onRefresh={() => {

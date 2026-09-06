@@ -4,6 +4,7 @@ import { Button, Input } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MarketQuote } from '../../../shared/market/types';
 import type { ChartStock } from '../../lib/chart/chart-session';
+import { indexChartQuotes } from '../../lib/chart/chart-data';
 
 export function ChartStockList({
   items,
@@ -39,14 +40,7 @@ export function ChartStockList({
     refetchInterval: 30_000,
     retry: false,
   });
-  const quoteMap = useMemo(() => {
-    const result = new Map(quotes.data?.map((quote) => [quote.symbol, quote]));
-    if (activeQuote) {
-      const listed = result.get(activeQuote.symbol);
-      if (!listed || activeQuote.fetchedAt >= listed.fetchedAt) result.set(activeQuote.symbol, activeQuote);
-    }
-    return result;
-  }, [quotes.data, activeQuote]);
+  const quoteMap = useMemo(() => indexChartQuotes(quotes.data ?? [], activeQuote), [quotes.data, activeQuote]);
   const query = search.trim().toLowerCase();
   const visibleItems = items.filter((item) => `${item.name} ${item.symbol}`.toLowerCase().includes(query));
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { KLineListResult } from '../src/shared/market/types';
-import { chartBarsQueryOptions } from '../src/renderer/lib/chart/chart-data';
+import type { KLineListResult, MarketQuote } from '../src/shared/market/types';
+import { chartBarsQueryOptions, chartKlineRequestSymbol, indexChartQuotes } from '../src/renderer/lib/chart/chart-data';
 
 const result = (symbol: string): KLineListResult => ({
   symbol,
@@ -26,6 +26,27 @@ afterEach(() => {
 });
 
 describe('chart data switching', () => {
+  it('keeps offshore identity across initial and history requests when providers return bare symbols', async () => {
+    listKlines.mockResolvedValue(result('00700'));
+    const data = await client.fetchQuery(chartBarsQueryOptions('00700.HK', '1d', 'forward'));
+    expect(listKlines).toHaveBeenCalledWith('HK:00700', '1d', 'forward', 240);
+    expect(data.symbol).toBe('00700.HK');
+    expect(chartKlineRequestSymbol(data.symbol)).toBe('HK:00700');
+    expect(chartKlineRequestSymbol('AAPL')).toBe('US:AAPL');
+    expect(chartKlineRequestSymbol('510300')).toBe('510300');
+    expect(chartKlineRequestSymbol('600519')).toBe('600519');
+    expect(chartKlineRequestSymbol('HK:00700')).toBe('HK:00700');
+  });
+
+  it('matches watchlist HK quote keys and retains the newer price for legacy and canonical aliases', () => {
+    const newer = { symbol: '00700', venue: 'HK', price: 400, fetchedAt: '2026-09-06T09:00:00Z' } as MarketQuote;
+    const older = { ...newer, price: 399, fetchedAt: '2026-09-06T08:59:00Z' };
+    const quotes = indexChartQuotes([newer], older);
+    expect(quotes.get('00700.HK')?.price).toBe(400);
+    expect(quotes.get('00700')?.price).toBe(400);
+    expect(indexChartQuotes([], newer).get('00700.HK')).toBe(newer);
+  });
+
   it('shares an in-flight preload with selection and reuses fresh bars when switching back', async () => {
     let finish!: (value: KLineListResult) => void;
     listKlines.mockReturnValue(

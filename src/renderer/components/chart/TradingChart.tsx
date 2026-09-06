@@ -6,7 +6,7 @@ import { applyTradeMarkersToChart } from '../../lib/chart/apply-trade-markers';
 import { buildTradingChartStyles, pricePrecisionForKind } from '../../lib/chart/trading-chart-theme';
 import { toChartPeriod } from '../../lib/chart/period-map';
 import { applyChartIndicators } from '../../lib/chart/chart-indicators';
-import { CHART_BAR_LIMIT } from '../../lib/chart/chart-data';
+import { CHART_BAR_LIMIT, chartKlineRequestSymbol } from '../../lib/chart/chart-data';
 import type { ChartEvent } from '../../../shared/chart/chart-events';
 import { applyEventsToChart, type ChartEventHover } from '../../lib/chart/apply-chart-events';
 
@@ -73,7 +73,13 @@ export function TradingChart(props: TradingChartProps): React.JSX.Element {
         }
         const generation = generationRef.current;
         void window.desktop.market
-          .listKlines(current.symbol, current.period, current.adjust, CHART_BAR_LIMIT, timestamp ?? undefined)
+          .listKlines(
+            chartKlineRequestSymbol(current.symbol),
+            current.period,
+            current.adjust,
+            CHART_BAR_LIMIT,
+            timestamp ?? undefined,
+          )
           .then(
             (result) => {
               if (chartRef.current !== chart || generation !== generationRef.current) return;

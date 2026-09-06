@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Dropdown, Empty, Input, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { MoreOutlined, ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import { LineChartOutlined, MoreOutlined, ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import type { MarketQuote } from '../../../shared/market/types';
 import type { QuoteSubscription } from '../../../shared/market/quote-stream';
 import type { PersonalWatchlistItem, WatchlistGroup } from '../../../shared/watchlist/personal';
-import { instrumentPositionKey } from '../../../shared/market/instrument-id';
+import { instrumentPositionKey, marketLookupKey } from '../../../shared/market/instrument-id';
 import { labelForVenue } from '../../../shared/market/venues';
 import { formatDateTime, formatPrice, ValueDisplay } from '../../lib/trading-format';
 import { hasReachedReminder, isWatchlistQuoteFresh, useWatchlistAction } from './watchlist-utils';
 import { WatchlistGroupsModal } from './WatchlistGroupsModal';
+import { useChartSourceState } from '../../hooks/useChartSourceState';
+import { useOpenChart } from '../../hooks/useOpenChart';
+import type { ChartStock } from '../../lib/chart/chart-session';
 
 type Filter = 'all' | 'starred' | 'reached';
 type Sort = 'manual' | 'change' | 'added';
@@ -19,6 +22,7 @@ export function PersonalWatchlist({
   quotes,
   subscriptions,
   loading,
+  chartDisabled,
   refreshing,
   quoteError,
   onRefresh,
@@ -30,16 +34,18 @@ export function PersonalWatchlist({
   quotes: MarketQuote[];
   subscriptions: QuoteSubscription[];
   loading: boolean;
+  chartDisabled: boolean;
   refreshing: boolean;
   quoteError: Error | null;
   onRefresh: () => void;
   onAdd: () => void;
   onSelect: (id: string) => void;
 }): React.JSX.Element {
-  const [search, setSearch] = useState('');
-  const [groupId, setGroupId] = useState('all');
-  const [filter, setFilter] = useState<Filter>('all');
-  const [sort, setSort] = useState<Sort>('manual');
+  const [search, setSearch] = useChartSourceState('watchlist:personal:search', '');
+  const [groupId, setGroupId] = useChartSourceState('watchlist:personal:group', 'all');
+  const [filter, setFilter] = useChartSourceState<Filter>('watchlist:personal:filter', 'all');
+  const [sort, setSort] = useChartSourceState<Sort>('watchlist:personal:sort', 'manual');
+  const openChart = useOpenChart();
   const [manageGroups, setManageGroups] = useState(false);
   const { busy, run } = useWatchlistAction();
   const quoteMap = useMemo(() => new Map(quotes.map((quote) => [instrumentPositionKey(quote), quote])), [quotes]);
@@ -63,6 +69,12 @@ export function PersonalWatchlist({
         return (quoteFor(b)?.changePercent ?? -Infinity) - (quoteFor(a)?.changePercent ?? -Infinity) || a.position - b.position;
       return Number(b.starred) - Number(a.starred) || a.position - b.position;
     });
+  const chartItems: ChartStock[] = visible.map((item) => ({ symbol: marketLookupKey(item), name: item.name, kind: item.kind }));
+  const groupLabel =
+    effectiveGroupId === 'all' ? '全部分组' : effectiveGroupId === 'ungrouped' ? '未分组' : groupsMap.get(effectiveGroupId);
+  const filterLabel = filter === 'starred' ? ' · 重点关注' : filter === 'reached' ? ' · 已达提醒价' : '';
+  const chartTitle = `自选股 · ${groupLabel}${filterLabel}`;
+  const canOpenChart = !chartDisabled && chartItems.length > 0;
   const manualMoves = sort === 'manual' && !search.trim() && effectiveGroupId === 'all' && filter !== 'reached';
   const unavailable = items.filter((item) => !isWatchlistQuoteFresh(quoteFor(item))).length;
   const connected = subscriptions.filter((subscription) => subscription.state === 'live').length;
@@ -223,33 +235,43 @@ export function PersonalWatchlist({
     {
       title: '',
       key: 'actions',
-      width: 58,
+      width: 132,
       fixed: 'right',
       render: (_, row) => (
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: [
-              { key: 'detail', label: '打开跟踪日志' },
-              {
-                key: 'up',
-                label: '上移',
-                disabled: !manualMoves || busy || items.filter((item) => item.starred === row.starred)[0]?.id === row.id,
+        <Space size={6}>
+          <Button
+            size="small"
+            disabled={!canOpenChart}
+            title={`查看${row.name}图表，并浏览当前筛选清单`}
+            onClick={() => openChart(chartItems, chartTitle, marketLookupKey(row))}
+          >
+            图表
+          </Button>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'detail', label: '打开跟踪日志' },
+                {
+                  key: 'up',
+                  label: '上移',
+                  disabled: !manualMoves || busy || items.filter((item) => item.starred === row.starred)[0]?.id === row.id,
+                },
+                {
+                  key: 'down',
+                  label: '下移',
+                  disabled: !manualMoves || busy || items.filter((item) => item.starred === row.starred).at(-1)?.id === row.id,
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'detail') onSelect(row.id);
+                else void run(() => window.desktop.watchlist.move(row.id, key as 'up' | 'down'));
               },
-              {
-                key: 'down',
-                label: '下移',
-                disabled: !manualMoves || busy || items.filter((item) => item.starred === row.starred).at(-1)?.id === row.id,
-              },
-            ],
-            onClick: ({ key }) => {
-              if (key === 'detail') onSelect(row.id);
-              else void run(() => window.desktop.watchlist.move(row.id, key as 'up' | 'down'));
-            },
-          }}
-        >
-          <Button className="ui-icon-button" aria-label={`${row.name}的更多操作`} icon={<MoreOutlined />} />
-        </Dropdown>
+            }}
+          >
+            <Button className="ui-icon-button" aria-label={`${row.name}的更多操作`} icon={<MoreOutlined />} />
+          </Dropdown>
+        </Space>
       ),
     },
   ];
@@ -291,7 +313,16 @@ export function PersonalWatchlist({
           <h2>
             观察清单 <span>{visible.length}</span>
           </h2>
-          <Space>
+          <Space wrap>
+            <Button
+              type="primary"
+              icon={<LineChartOutlined />}
+              disabled={!canOpenChart}
+              title="按当前分组、筛选和排序浏览图表"
+              onClick={() => openChart(chartItems, chartTitle)}
+            >
+              图表浏览（{chartItems.length} 只）
+            </Button>
             {items.length ? (
               <Tag color={connected === items.length ? 'success' : 'processing'}>
                 行情推送 {connected}/{items.length}
@@ -366,7 +397,7 @@ export function PersonalWatchlist({
           rowKey="id"
           size="small"
           pagination={false}
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1274 }}
           loading={loading}
           locale={{
             emptyText: (

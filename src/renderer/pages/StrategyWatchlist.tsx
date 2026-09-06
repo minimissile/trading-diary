@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Empty, Input, Segmented, Skeleton, Table, Tag, Tooltip } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import type { ColumnsType, ColumnType } from 'antd/es/table';
+import { LineChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import type { DividendPoolItemLive, GrowthPoolItemLive, OverlapPoolItemLive, WatchlistPoolId } from '../../shared/api.types';
 import type { DividendEvent } from '../../shared/api.types';
 import { useMarketSnapshotQuery, useWatchlistPoolSnapshotQuery, useWatchlistPoolsQuery } from '../lib/queries';
 import { formatPrice, ValueDisplay } from '../lib/trading-format';
+import { useChartSourceState } from '../hooks/useChartSourceState';
+import { useOpenChart } from '../hooks/useOpenChart';
+import type { ChartStock } from '../lib/chart/chart-session';
 
 type PoolTab = WatchlistPoolId;
 
@@ -23,8 +26,9 @@ function stabilityColor(grade: string): string {
 
 export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }): React.JSX.Element {
   const { pools, isLoading: loadingMeta } = useWatchlistPoolsQuery();
-  const [search, setSearch] = useState('');
-  const [activePool, setActivePool] = useState<PoolTab>('dividend');
+  const [search, setSearch] = useChartSourceState('watchlist:strategy:search', '');
+  const [activePool, setActivePool] = useChartSourceState<PoolTab>('watchlist:strategy:pool', 'dividend');
+  const openChart = useOpenChart();
   const {
     snapshot,
     error: snapshotError,
@@ -277,6 +281,31 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
     return !query || `${row.name} ${row.symbol}`.toLowerCase().includes(query);
   };
   const tableLoading = loadingMeta || loadingSnapshot;
+  // The query can retain the previous pool during a switch; never register that stale collection.
+  const chartItems: ChartStock[] =
+    snapshot?.poolId === activePool
+      ? snapshot.items
+          .filter(matchesSearch)
+          .map((row) => ({ symbol: row.symbol, name: row.name, kind: row.quote?.kind ?? 'stock' }))
+      : [];
+  const chartTitle = `策略观察池 · ${activeMeta?.title ?? '观察标的'}`;
+  const canOpenChart = !tableLoading && !snapshotError && chartItems.length > 0;
+  const chartColumn: ColumnType<{ symbol: string; name: string }> = {
+    title: '图表',
+    key: 'chart',
+    fixed: 'right',
+    width: 84,
+    render: (_, row) => (
+      <Button
+        size="small"
+        disabled={!canOpenChart}
+        title={`查看${row.name}图表，并浏览当前观察池筛选结果`}
+        onClick={() => openChart(chartItems, chartTitle, row.symbol)}
+      >
+        图表
+      </Button>
+    ),
+  };
 
   return (
     <div className="strategy-watchlist">
@@ -328,7 +357,15 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
           <h2>
             观察标的 <span>{snapshot?.items.filter(matchesSearch).length ?? 0}</span>
           </h2>
-          <span>点击标的查看行情与分红详情</span>
+          <Button
+            type="primary"
+            icon={<LineChartOutlined />}
+            disabled={!canOpenChart}
+            title="按当前观察池和搜索结果浏览图表"
+            onClick={() => openChart(chartItems, chartTitle)}
+          >
+            图表浏览（{chartItems.length} 只）
+          </Button>
         </div>
         <div className="watchlist-controls">
           <Segmented<PoolTab>
@@ -364,7 +401,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
         ) : snapshot?.poolId === 'dividend' ? (
           <Table<DividendPoolItemLive>
             className="watchlist-table"
-            columns={dividendColumns}
+            columns={[...dividendColumns, chartColumn]}
             dataSource={snapshot.items.filter(matchesSearch)}
             loading={tableLoading}
             locale={{
@@ -376,13 +413,13 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
             }}
             pagination={false}
             rowKey="symbol"
-            scroll={{ x: 1280 }}
+            scroll={{ x: 1364 }}
             size="small"
           />
         ) : snapshot?.poolId === 'growth' ? (
           <Table<GrowthPoolItemLive>
             className="watchlist-table"
-            columns={growthColumns}
+            columns={[...growthColumns, chartColumn]}
             dataSource={snapshot.items.filter(matchesSearch)}
             loading={tableLoading}
             locale={{
@@ -394,13 +431,13 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
             }}
             pagination={false}
             rowKey="symbol"
-            scroll={{ x: 1200 }}
+            scroll={{ x: 1284 }}
             size="small"
           />
         ) : snapshot?.poolId === 'overlap' ? (
           <Table<OverlapPoolItemLive>
             className="watchlist-table"
-            columns={overlapColumns}
+            columns={[...overlapColumns, chartColumn]}
             dataSource={snapshot.items.filter(matchesSearch)}
             loading={tableLoading}
             locale={{
