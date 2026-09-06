@@ -33,6 +33,7 @@ export const ipcChannels = {
   setPlanStatus: 'desktop:plans:set-status',
   listAlerts: 'desktop:alerts:list',
   createAlert: 'desktop:alerts:create',
+  createChartAlerts: 'desktop:alerts:create-chart',
   setAlertStatus: 'desktop:alerts:set-status',
   evaluateAlertPrice: 'desktop:alerts:evaluate-price',
   listReviews: 'desktop:reviews:list',

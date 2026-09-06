@@ -1,5 +1,6 @@
 import {
   ArrowLeftOutlined,
+  BellOutlined,
   InfoCircleOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -16,6 +17,7 @@ import { ChartStockList } from '../components/chart/ChartStockList';
 import { TradingChart } from '../components/chart/TradingChart';
 import { ChartInstrumentDetail } from '../components/chart/ChartInstrumentDetail';
 import { IntradayChart } from '../components/chart/IntradayChart';
+import { ChartAlertModal } from '../components/chart/ChartAlertModal';
 import { resolveChartIndicators } from '../lib/chart/chart-indicators';
 import { chartBarsQueryOptions } from '../lib/chart/chart-data';
 import {
@@ -70,6 +72,7 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
   const [chartError, setChartError] = useState<{ key: string; message: string } | null>(null);
   const [displayedData, setDisplayedData] = useState<KLineListResult>();
   const [historyDay, setHistoryDay] = useState<{ symbol: string; name: string; date: string } | null>(null);
+  const [alertSymbol, setAlertSymbol] = useState<string | null>(null);
   const hasList = (session?.items.length ?? 0) > 1;
   const sourceEvents = selectedStock?.events;
   // While switching, annotations must continue to describe the candles still on screen.
@@ -160,6 +163,7 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
       if (!session || nextSymbol === symbol) return;
       updateChartSession(session.id, { selectedSymbol: nextSymbol });
       setHistoryDay(null);
+      setAlertSymbol(null);
       void navigate(buildChartWorkspacePath(session.id, nextSymbol), { replace: true });
     },
     [navigate, session, symbol],
@@ -302,6 +306,16 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
           </Popover>
           <Button
             size="small"
+            type="text"
+            icon={<BellOutlined />}
+            disabled={isOtcFund}
+            title={isOtcFund ? '场外基金暂不支持价格推送提醒' : '添加价位或日均线提醒'}
+            onClick={() => setAlertSymbol(symbol)}
+          >
+            加入提醒
+          </Button>
+          <Button
+            size="small"
             type={detailsOpen ? 'primary' : 'text'}
             icon={<InfoCircleOutlined />}
             aria-expanded={detailsOpen}
@@ -415,6 +429,9 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
         </section>
         {detailsOpen ? <ChartInstrumentDetail name={name} symbol={symbol} kind={kind} snapshot={snapshot.data} /> : null}
       </div>
+      {alertSymbol === symbol ? (
+        <ChartAlertModal key={symbol} symbol={symbol} name={name} price={quote?.price} onClose={() => setAlertSymbol(null)} />
+      ) : null}
       <Modal
         open={historyDay !== null}
         title={historyDay ? `${historyDay.name} ${historyDay.symbol} · ${historyDay.date} 分时` : '历史分时'}

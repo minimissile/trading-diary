@@ -9,6 +9,8 @@ export type DividendRecordSource = 'api' | 'manual';
 export type DividendPayoutMode = 'cash' | 'reinvest';
 
 export interface CreatePortfolioLedgerInput {
+  strategyAllocations?: import('../trading-system/types').StrategyAllocationInput[];
+  strategyVersionId?: string | null;
   accountId?: string;
   symbol: string;
   venue?: InstrumentVenue;
@@ -28,6 +30,7 @@ export interface CreatePortfolioLedgerInput {
 }
 
 export interface UpdatePortfolioLedgerInput {
+  strategyAllocations?: import('../trading-system/types').StrategyAllocationInput[];
   side?: PortfolioLedgerSide;
   quantity?: number;
   price?: number;

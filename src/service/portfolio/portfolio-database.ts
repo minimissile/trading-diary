@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { TradingSystemDatabase } from '../trading-system/system-database';
 import type { DatabaseSync } from 'node:sqlite';
 import type { InstrumentKind } from '../../shared/market/types';
 import type { InstrumentVenue } from '../../shared/market/venues';
@@ -96,7 +97,8 @@ export interface UpsertPortfolioDividendInput {
 }
 
 export class PortfolioDatabase {
-  constructor(private readonly db: DatabaseSync) {}
+  private readonly systems: TradingSystemDatabase;
+  constructor(private readonly db: DatabaseSync) { this.systems = new TradingSystemDatabase(db); }
 
   ensureDefaultAccount(): string {
     const existing = this.db.prepare('SELECT id FROM portfolio_accounts WHERE is_default = 1 LIMIT 1').get() as
@@ -209,6 +211,16 @@ export class PortfolioDatabase {
   }
 
   addLedgerEntry(input: CreatePortfolioLedgerInput): PortfolioLedgerEntry {
+    return this.systems.transaction(() => {
+      const before = this.systems.snapshot();
+      const record = this.insertLedgerEntry(input);
+      this.systems.recordTrade(`ledger:${record.id}`, input.strategyAllocations, input.planId, input.strategyVersionId);
+      this.systems.assertNoNewIssues(before);
+      return record;
+    });
+  }
+
+  private insertLedgerEntry(input: CreatePortfolioLedgerInput): PortfolioLedgerEntry {
     const accountId = this.resolveAccountId(input.accountId);
     const accountScopes = this.getAccountMarketScope(accountId);
     const kind = input.kind ?? 'stock';
@@ -268,6 +280,21 @@ export class PortfolioDatabase {
   }
 
   updateLedgerEntry(id: string, input: UpdatePortfolioLedgerInput): PortfolioLedgerEntry {
+    return this.systems.transaction(() => {
+      const before = this.systems.snapshot();
+      const old = this.getLedgerEntry(id);
+      const assigned = before.allocations.filter(a => a.tradeId === `ledger:${id}`);
+      if (input.quantity !== undefined && input.quantity !== old.quantity && assigned.length && !input.strategyAllocations)
+        throw new Error('修改成交数量时，请同时调整策略分配数量');
+      const record = this.editLedgerEntry(id, input);
+      if (input.strategyAllocations) this.systems.recordTrade(`ledger:${id}`, input.strategyAllocations);
+      this.systems.assertNoNewIssues(before);
+      this.systems.audit('修改成交', JSON.stringify({ before: old, after: record, strategyAllocations: input.strategyAllocations }));
+      return record;
+    });
+  }
+
+  private editLedgerEntry(id: string, input: UpdatePortfolioLedgerInput): PortfolioLedgerEntry {
     const existing = this.getLedgerEntry(id);
     const side = input.side ?? existing.side;
     const quantity = input.quantity !== undefined ? Math.abs(input.quantity) : existing.quantity;
@@ -307,7 +334,12 @@ export class PortfolioDatabase {
 
   deleteLedgerEntry(id: string): PortfolioLedgerEntry {
     const existing = this.getLedgerEntry(id);
-    this.db.prepare('DELETE FROM portfolio_ledger WHERE id = ?').run(id);
+    this.systems.transaction(() => {
+      const before = this.systems.snapshot();
+      this.db.prepare('DELETE FROM portfolio_ledger WHERE id = ?').run(id);
+      this.systems.assertNoNewIssues(before);
+      this.systems.audit('删除成交', JSON.stringify(existing));
+    });
     return existing;
   }
 

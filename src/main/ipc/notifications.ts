@@ -19,7 +19,7 @@ export function notifyTriggeredAlerts(window: BrowserWindow, events: readonly Al
     for (const event of events) {
       const notification = new Notification({
         title: `${event.symbol} · 提醒已触发`,
-        body: `${event.title}｜触发价 ${event.triggerPrice}，目标价 ${event.targetPrice}`,
+        body: `${event.title}｜触发价 ${event.triggerPrice}，${event.movingAverage ? '均线价' : '目标价'} ${event.targetPrice}`,
         silent: true,
       });
       notification.on('click', () => {

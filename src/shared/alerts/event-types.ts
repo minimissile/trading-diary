@@ -3,6 +3,7 @@ import type { TradeAlertCondition } from '../api.types';
 export type AlertEventUserAction = 'acknowledged' | 'snoozed' | 'dismissed' | 'completed';
 
 export interface AlertEvent {
+  movingAverage?: import('./chart-alerts').MovingAverageAlert;
   id: string;
   alertRuleId: string;
   symbol: string;

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { TradeAlertCondition } from '../../shared/api.types';
 import type { AlertEvent, AlertEventUserAction } from '../../shared/alerts/event-types';
+import { movingAverageAlertSchema, type MovingAverageAlert } from '../../shared/alerts/chart-alerts';
 
 const PRICE_SCALE = 10_000;
 
@@ -10,6 +11,7 @@ function fromScaledInteger(value: number, scale: number): number {
 }
 
 interface AlertEventRow {
+  moving_average_json: string | null;
   id: string;
   alert_rule_id: string;
   symbol: string;
@@ -25,6 +27,7 @@ export class AlertEventDatabase {
   constructor(private readonly db: DatabaseSync) {}
 
   recordTrigger(input: {
+    movingAverage?: MovingAverageAlert;
     alertRuleId: string;
     symbol: string;
     title: string;
@@ -39,8 +42,8 @@ export class AlertEventDatabase {
         `
         INSERT INTO alert_events (
           id, alert_rule_id, symbol, title, condition,
-          target_price_micros, trigger_price_micros, triggered_at, user_action
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+          target_price_micros, trigger_price_micros, triggered_at, user_action, moving_average_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
       `,
       )
       .run(
@@ -52,6 +55,7 @@ export class AlertEventDatabase {
         input.targetPriceMicros,
         input.triggerPriceMicros,
         input.triggeredAt,
+        input.movingAverage ? JSON.stringify(input.movingAverage) : null,
       );
     return this.getEvent(id);
   }
@@ -77,6 +81,7 @@ export class AlertEventDatabase {
 
   private mapEvent(row: AlertEventRow): AlertEvent {
     return {
+      ...(row.moving_average_json ? { movingAverage: movingAverageAlertSchema.parse(JSON.parse(row.moving_average_json)) } : {}),
       id: row.id,
       alertRuleId: row.alert_rule_id,
       symbol: row.symbol,

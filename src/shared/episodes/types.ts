@@ -45,6 +45,8 @@ export interface TradeEpisodeView {
 
 /** 录入成交输入。 */
 export interface CreateExecutionInput {
+  strategyAllocations?: import('../trading-system/types').StrategyAllocationInput[];
+  strategyVersionId?: string | null;
   accountId?: string;
   symbol: string;
   side: ExecutionSide;

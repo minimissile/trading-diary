@@ -30,6 +30,7 @@ import { createSipAiImportService, type SipAiImportService } from './sip/sip-ai-
 import { createLedgerAiImportService, type LedgerAiImportService } from './portfolio/ledger-ai-import-service';
 import { saveLedgerImportPasteImages, readLedgerImportImagePreviews } from './portfolio/ledger-import-paste-store';
 import { AccessLockStore } from './security/access-lock-store';
+import { movingAverageAlerts } from './alerts/moving-average-alert-service';
 
 const reviewAiDraftParamsSchema = z
   .object({
@@ -162,6 +163,7 @@ export class AppService {
         'watchlist.remove',
         'watchlist.setReminder',
         'alerts.create',
+        'alerts.createChart',
         'alerts.setStatus',
         'alerts.evaluatePrice',
         'plans.create',
@@ -241,10 +243,25 @@ export class AppService {
       case 'alerts.create':
         this.licenseService.assertCanCreateAlert(this.database.listTradeAlerts().length);
         return this.database.createTradeAlert(request.params);
+      case 'alerts.createChart': {
+        const inputs = await movingAverageAlerts.createInputs(request.params);
+        this.licenseService.assertCanCreateAlert(this.database.countTradeAlerts() + inputs.length - 1);
+        return this.database.createTradeAlerts(inputs);
+      }
       case 'alerts.setStatus':
         return this.database.setTradeAlertStatus(request.params.id, request.params.status);
-      case 'alerts.evaluatePrice':
-        return this.database.evaluatePrice(request.params.symbol, request.params.price);
+      case 'alerts.evaluatePrice': {
+        const { symbol, price } = request.params;
+        const result = this.database.evaluatePrice(symbol, price);
+        const average = await movingAverageAlerts.evaluate(this.database, symbol, price, new Date().toISOString());
+        if (average) {
+          result.evaluatedCount += average.evaluatedCount;
+          result.newlyTriggered.push(...average.newlyTriggered);
+          result.newlyTriggeredEvents.push(...average.newlyTriggeredEvents);
+          result.warning = average.warning;
+        }
+        return result;
+      }
       case 'reviews.list':
         return this.database.listTradeReviews();
       case 'reviews.create':

@@ -11,6 +11,7 @@ import type { ServicePushEvent } from '../../shared/service.types';
 import type { AppDatabase } from '../database/database';
 import { classifyExchangeCode } from './eastmoney/symbols';
 import { streamEastMoneyQuote, type QuoteStreamRunner } from './eastmoney/quote-stream';
+import { movingAverageAlerts, type MovingAverageAlertService } from '../alerts/moving-average-alert-service';
 
 interface Subscription {
   target: QuoteStreamTarget;
@@ -34,6 +35,7 @@ export class RealtimeQuoteService {
     private readonly database: AppDatabase,
     private readonly emit: (event: ServicePushEvent) => void,
     private readonly runStream: QuoteStreamRunner = streamEastMoneyQuote,
+    private readonly averages: MovingAverageAlertService = movingAverageAlerts,
   ) {}
 
   sync(): void {
@@ -110,6 +112,7 @@ export class RealtimeQuoteService {
         const evaluated = this.database.evaluatePrice(symbol, entry.quote.price!);
         result.evaluatedSymbolCount += 1;
         result.newlyTriggered.push(...evaluated.newlyTriggeredEvents);
+        this.evaluateAverage(key, entry, symbol);
       }
     }
     if (result.newlyTriggered.length) this.sync();
@@ -121,6 +124,33 @@ export class RealtimeQuoteService {
     clearTimeout(this.publishTimer);
     for (const entry of this.subscriptions.values()) this.stop(entry);
     this.subscriptions.clear();
+  }
+
+  private evaluateAverage(key: string, entry: Subscription, symbol: string): void {
+    const quote = entry.quote;
+    if (!quote || !canEvaluatePushedQuote(quote)) return;
+    void this.averages
+      .evaluate(
+        this.database,
+        symbol,
+        quote.price!,
+        quote.quotedAt ?? quote.fetchedAt,
+        () =>
+          !this.closed &&
+          this.subscriptions.get(key) === entry &&
+          entry.state === 'live' &&
+          entry.quote === quote &&
+          canEvaluatePushedQuote(quote),
+      )
+      .then((result) => {
+        if (result?.newlyTriggeredEvents.length) {
+          this.emit({ type: 'alerts-triggered', events: result.newlyTriggeredEvents });
+          this.sync();
+        }
+      })
+      .catch(() => {
+        // A failed MA calculation never falls back to the previously stored target price.
+      });
   }
 
   private stop(entry: Subscription): void {
@@ -159,6 +189,7 @@ export class RealtimeQuoteService {
       const triggered = (this.alertSymbols.get(key) ?? []).flatMap(
         (symbol) => this.database.evaluatePrice(symbol, quote.price!).newlyTriggeredEvents,
       );
+      for (const symbol of this.alertSymbols.get(key) ?? []) this.evaluateAverage(key, entry, symbol);
       if (triggered.length) {
         this.emit({ type: 'alerts-triggered', events: triggered });
         this.sync();

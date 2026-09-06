@@ -8,6 +8,7 @@ import { mapStreamQuote, type QuoteStreamRunner } from '../src/service/market/ea
 import type { InstrumentInfo, MarketQuote } from '../src/shared/market/types';
 import type { QuoteStreamTarget } from '../src/shared/market/quote-stream';
 import { instrumentPositionKey } from '../src/shared/market/instrument-id';
+import { MovingAverageAlertService } from '../src/service/alerts/moving-average-alert-service';
 import type { ServicePushEvent } from '../src/shared/service.types';
 
 const instrument: InstrumentInfo = {
@@ -69,6 +70,47 @@ describe('service-owned watchlist subscriptions and alerts', () => {
     service.sync();
     return item;
   }
+
+  it('evaluates dynamic MA rules through the same background subscription and emits the shared alert event', async () => {
+    service.close();
+    const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(Date.now());
+    const listKlines = vi.fn(async () => ({
+      symbol: instrument.symbol,
+      name: instrument.name,
+      kind: 'stock' as const,
+      period: '1d' as const,
+      adjust: 'forward' as const,
+      hasMoreHistory: false,
+      bars: Array.from({ length: 20 }, (_, i) => ({
+        timestamp: Date.parse(`${date}T00:00:00+08:00`) - i * 86_400_000,
+        open: 100,
+        close: 100,
+        high: 100,
+        low: 100,
+        volume: 100,
+        turnover: null,
+      })),
+    }));
+    const averages = new MovingAverageAlertService({ listKlines, getQuote: vi.fn() });
+    service = new RealtimeQuoteService(database, (event) => events.push(event), runStream, averages);
+    database.createTradeAlert({
+      symbol: instrument.symbol,
+      title: 'MA20',
+      condition: 'at_or_above',
+      targetPrice: 100,
+      movingAverage: { period: 20, tolerancePercent: 0.3 },
+    });
+    service.sync();
+    push(110);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(database.alertEvents.listEvents()).toEqual([]);
+    push(90);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(database.alertEvents.listEvents()[0]).toMatchObject({ movingAverage: { period: 20 }, triggerPrice: 90 });
+    expect(events.filter((event) => event.type === 'alerts-triggered')).toHaveLength(1);
+    expect(listKlines).toHaveBeenCalledTimes(1);
+    expect(connections[0]?.signal.aborted).toBe(true);
+  });
 
   it('restores saved watchlist subscriptions on startup without a page or an active reminder', () => {
     database.watchlist.add(instrument, null, {});

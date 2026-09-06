@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strategyAllocationsSchema } from '../../trading-system/schemas';
 import { chartSnapshotSchema } from '../../chart/trade-snapshot';
 import { nonNegativeNumberSchema, positiveNumberSchema, symbolSchema, instrumentVenueSchema } from '../primitives';
 
@@ -101,6 +102,8 @@ export const portfolioServiceRequests = [
     method: z.literal('portfolio.addLedgerEntry'),
     params: z
       .object({
+        strategyAllocations: strategyAllocationsSchema.optional(),
+        strategyVersionId: z.uuid().nullable().optional(),
         accountId: z.string().trim().min(1).max(64).optional(),
         symbol: symbolSchema,
         venue: instrumentVenueSchema.optional(),
@@ -160,6 +163,7 @@ export const portfolioServiceRequests = [
         id: z.uuid(),
         input: z
           .object({
+            strategyAllocations: strategyAllocationsSchema.optional(),
             side: z.enum(['buy', 'sell', 'dividend_reinvest']).optional(),
             quantity: positiveNumberSchema.optional(),
             price: positiveNumberSchema.optional(),

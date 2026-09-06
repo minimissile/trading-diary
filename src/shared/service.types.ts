@@ -176,6 +176,10 @@ export interface ServiceContract
     params: CreateTradeAlertInput;
     result: TradeAlert;
   };
+  'alerts.createChart': {
+    params: import('./alerts/chart-alerts').CreateChartAlertsInput;
+    result: TradeAlert[];
+  };
   'alerts.setStatus': {
     params: { id: string; status: TradeAlertStatus };
     result: TradeAlert;

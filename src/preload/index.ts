@@ -93,6 +93,7 @@ const desktopApi: DesktopApi = {
     setStatus: (id, status) => ipcRenderer.invoke(ipcChannels.setPlanStatus, { id, status }),
   },
   alerts: {
+    createChart: (input) => ipcRenderer.invoke(ipcChannels.createChartAlerts, input),
     list: () => ipcRenderer.invoke(ipcChannels.listAlerts),
     create: (input) => ipcRenderer.invoke(ipcChannels.createAlert, input),
     setStatus: (id, status) => ipcRenderer.invoke(ipcChannels.setAlertStatus, { id, status }),

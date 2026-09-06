@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { TradingSystemDatabase } from '../trading-system/system-database';
 import { DatabaseSync } from 'node:sqlite';
 import type {
   AssetStats,
@@ -32,6 +33,7 @@ import { WatchlistDatabase } from '../watchlist/watchlist-database';
 import { LonghubangDatabase } from '../longhubang/longhubang-database';
 import { QuantResearchDatabase } from '../quant-research/quant-database';
 import { ResearchWorkbenchDatabase } from '../quant-research/research-database';
+import { movingAverageAlertSchema } from '../../shared/alerts/chart-alerts';
 
 const PRICE_SCALE = 10_000;
 const QUANTITY_SCALE = 10_000;
@@ -94,6 +96,7 @@ interface TradingPlanRow {
 }
 
 interface TradeAlertRow {
+  moving_average_json: string | null;
   id: string;
   plan_id: string | null;
   symbol: string;
@@ -137,6 +140,7 @@ const planTransitions: Readonly<Record<TradingPlanStatus, readonly TradingPlanSt
 
 export class AppDatabase {
   readonly filePath: string;
+  readonly tradingSystems: TradingSystemDatabase;
   readonly portfolio: PortfolioDatabase;
   readonly marketDailyBars: MarketDailyBarDatabase;
   readonly fundProfiles: FundProfileDatabase;
@@ -175,6 +179,7 @@ export class AppDatabase {
     `);
 
     this.applyMigrations();
+    this.tradingSystems = new TradingSystemDatabase(this.db);
     this.portfolio = new PortfolioDatabase(this.db);
     this.marketDailyBars = new MarketDailyBarDatabase(this.db);
     this.fundProfiles = new FundProfileDatabase(this.db);
@@ -355,6 +360,7 @@ export class AppDatabase {
           now,
         );
 
+      if (input.strategyVersionId) this.tradingSystems.linkPlan(id, input.strategyVersionId);
       if (status === 'watching') this.insertPlanAlert(id, 'entry', now);
       this.db.exec('COMMIT');
     } catch (error) {
@@ -421,6 +427,7 @@ export class AppDatabase {
   }
 
   createTradeAlert(input: CreateTradeAlertInput): TradeAlert {
+    const movingAverage = input.movingAverage ? movingAverageAlertSchema.parse(input.movingAverage) : undefined;
     const id = randomUUID();
     const now = new Date().toISOString();
     this.db
@@ -428,8 +435,8 @@ export class AppDatabase {
         `
         INSERT INTO alert_rules (
           id, plan_id, symbol, title, condition, role, target_price_micros,
-          last_price_micros, status, triggered_at, created_at, updated_at
-        ) VALUES (?, NULL, ?, ?, ?, 'custom', ?, NULL, 'active', NULL, ?, ?)
+          last_price_micros, status, triggered_at, created_at, updated_at, moving_average_json
+        ) VALUES (?, NULL, ?, ?, ?, 'custom', ?, NULL, 'active', NULL, ?, ?, ?)
       `,
       )
       .run(
@@ -440,8 +447,22 @@ export class AppDatabase {
         toScaledInteger(input.targetPrice, PRICE_SCALE),
         now,
         now,
+        movingAverage ? JSON.stringify(movingAverage) : null,
       );
     return this.getTradeAlert(id);
+  }
+
+  /** A chart's upper/lower/MA rules either all persist or none do. */
+  createTradeAlerts(inputs: CreateTradeAlertInput[]): TradeAlert[] {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const alerts = inputs.map((input) => this.createTradeAlert(input));
+      this.db.exec('COMMIT');
+      return alerts;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   setTradeAlertStatus(id: string, status: TradeAlertStatus): TradeAlert {
@@ -450,7 +471,12 @@ export class AppDatabase {
     const triggeredAt = status === 'active' ? null : undefined;
 
     if (triggeredAt === null) {
-      this.db.prepare('UPDATE alert_rules SET status = ?, triggered_at = NULL, updated_at = ? WHERE id = ?').run(status, now, id);
+      this.db
+        .prepare(
+          `UPDATE alert_rules SET status = ?, triggered_at = NULL, updated_at = ?,
+        last_price_micros = CASE WHEN moving_average_json IS NOT NULL THEN NULL ELSE last_price_micros END WHERE id = ?`,
+        )
+        .run(status, now, id);
     } else {
       this.db.prepare('UPDATE alert_rules SET status = ?, updated_at = ? WHERE id = ?').run(status, now, id);
     }
@@ -464,14 +490,20 @@ export class AppDatabase {
     return rows.map((row) => row.symbol);
   }
 
-  evaluatePrice(symbolInput: string, price: number): QuoteEvaluationResult {
+  evaluatePrice(symbolInput: string, price: number, movingAverageTargets?: ReadonlyMap<string, number>): QuoteEvaluationResult {
     const symbol = normalizeSymbol(symbolInput);
     const priceMicros = toScaledInteger(price, PRICE_SCALE);
     if (priceMicros <= 0) throw new Error('最新价必须大于 0');
 
-    const rows = this.db
+    const activeRows = this.db
       .prepare("SELECT * FROM alert_rules WHERE symbol = ? AND status = 'active'")
       .all(symbol) as unknown as TradeAlertRow[];
+    // A saved MA target is informational; only freshly calculated targets may trigger an MA rule.
+    const rows = activeRows.filter((row) =>
+      movingAverageTargets
+        ? row.moving_average_json !== null && movingAverageTargets.has(row.id)
+        : row.moving_average_json === null,
+    );
     const triggeredIds: string[] = [];
     const newlyTriggeredEvents = [];
     const now = new Date().toISOString();
@@ -482,10 +514,25 @@ export class AppDatabase {
       const triggerAlert = this.db.prepare(
         "UPDATE alert_rules SET last_price_micros = ?, status = 'triggered', triggered_at = ?, updated_at = ? WHERE id = ?",
       );
+      const updateTarget = this.db.prepare('UPDATE alert_rules SET target_price_micros = ? WHERE id = ?');
 
       for (const row of rows) {
-        const matched =
-          row.condition === 'at_or_above' ? priceMicros >= row.target_price_micros : priceMicros <= row.target_price_micros;
+        const movingAverage = row.moving_average_json
+          ? movingAverageAlertSchema.parse(JSON.parse(row.moving_average_json))
+          : undefined;
+        const targetMicros = movingAverage
+          ? toScaledInteger(movingAverageTargets!.get(row.id)!, PRICE_SCALE)
+          : row.target_price_micros;
+        if (targetMicros <= 0) continue;
+        const distance = priceMicros - targetMicros;
+        const previousDistance = row.last_price_micros === null ? null : row.last_price_micros - row.target_price_micros;
+        const matched = movingAverage
+          ? Math.abs(distance) <= (targetMicros * movingAverage.tolerancePercent) / 100 ||
+            (previousDistance !== null && previousDistance * distance <= 0)
+          : row.condition === 'at_or_above'
+            ? priceMicros >= targetMicros
+            : priceMicros <= targetMicros;
+        if (movingAverage) updateTarget.run(targetMicros, row.id);
         if (matched) {
           triggerAlert.run(priceMicros, now, now, row.id);
           triggeredIds.push(row.id);
@@ -495,7 +542,8 @@ export class AppDatabase {
               symbol: row.symbol,
               title: row.title,
               condition: row.condition,
-              targetPriceMicros: row.target_price_micros,
+              targetPriceMicros: targetMicros,
+              movingAverage,
               triggerPriceMicros: priceMicros,
               triggeredAt: now,
             }),
@@ -680,6 +728,7 @@ export class AppDatabase {
 
   private mapTradingPlan(row: TradingPlanRow): TradingPlan {
     return {
+      strategyVersionId: this.tradingSystems.planVersion(row.id),
       id: row.id,
       symbol: row.symbol,
       name: row.name,
@@ -697,6 +746,7 @@ export class AppDatabase {
 
   private mapTradeAlert(row: TradeAlertRow): TradeAlert {
     return {
+      ...(row.moving_average_json ? { movingAverage: movingAverageAlertSchema.parse(JSON.parse(row.moving_average_json)) } : {}),
       id: row.id,
       planId: row.plan_id,
       symbol: row.symbol,

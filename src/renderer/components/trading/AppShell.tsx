@@ -13,6 +13,7 @@ import { Badge, Button, Input } from 'antd';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useScrollRestoration } from '../../hooks/useScrollRestoration';
+import { useTableDragScroll } from '../../hooks/useTableDragScroll';
 import { useWorkspaceSnapshot } from '../../lib/queries';
 import { routePaths } from '../../router/paths';
 import { AppSidebar } from './AppSidebar';
@@ -70,6 +71,7 @@ export function AppShell(): React.JSX.Element {
   const navigate = useNavigate();
   const pageScrollRef = useRef<HTMLDivElement>(null);
   useScrollRestoration(pageScrollRef);
+  useTableDragScroll();
   const { triggeredAlertCount: alertCount } = useWorkspaceSnapshot();
   const [collapsed, setCollapsed] = useState(false);
   const [companyAssistantLoaded, setCompanyAssistantLoaded] = useState(false);

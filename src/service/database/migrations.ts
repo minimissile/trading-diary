@@ -827,4 +827,58 @@ export const migrations: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 30,
+    name: 'moving_average_alerts',
+    sql: `
+      ALTER TABLE alert_rules ADD COLUMN moving_average_json TEXT CHECK (moving_average_json IS NULL OR json_valid(moving_average_json));
+      ALTER TABLE alert_events ADD COLUMN moving_average_json TEXT CHECK (moving_average_json IS NULL OR json_valid(moving_average_json));
+    `,
+  },
+  {
+    version: 30,
+    name: 'personal_trading_systems',
+    sql: `
+      CREATE TABLE trading_systems (
+        id TEXT PRIMARY KEY, status TEXT NOT NULL CHECK(status IN ('draft','active','paused','archived')),
+        current_version_id TEXT NOT NULL, auto_review_every INTEGER NOT NULL DEFAULT 0 CHECK(auto_review_every >= 0),
+        auto_review_error TEXT, auto_review_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE trading_system_versions (
+        id TEXT PRIMARY KEY, system_id TEXT NOT NULL REFERENCES trading_systems(id), number INTEGER NOT NULL,
+        definition_json TEXT NOT NULL CHECK(json_valid(definition_json)), change_reason TEXT NOT NULL, created_at TEXT NOT NULL,
+        UNIQUE(system_id, number)
+      ) STRICT;
+      CREATE TABLE strategy_allocations (
+        id TEXT PRIMARY KEY, ledger_id TEXT REFERENCES portfolio_ledger(id) ON DELETE CASCADE,
+        execution_id TEXT REFERENCES executions(id) ON DELETE CASCADE,
+        version_id TEXT REFERENCES trading_system_versions(id), quantity_micros INTEGER NOT NULL CHECK(quantity_micros > 0),
+        payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+        CHECK((ledger_id IS NOT NULL) != (execution_id IS NOT NULL))
+      ) STRICT;
+      CREATE INDEX strategy_allocations_ledger_idx ON strategy_allocations(ledger_id);
+      CREATE INDEX strategy_allocations_execution_idx ON strategy_allocations(execution_id);
+      CREATE INDEX strategy_allocations_version_idx ON strategy_allocations(version_id);
+      CREATE TABLE strategy_plan_links (
+        plan_id TEXT PRIMARY KEY REFERENCES trading_plans(id) ON DELETE CASCADE,
+        version_id TEXT NOT NULL REFERENCES trading_system_versions(id)
+      ) STRICT;
+      CREATE TABLE strategy_trade_links (
+        ledger_id TEXT NOT NULL REFERENCES portfolio_ledger(id) ON DELETE CASCADE,
+        execution_id TEXT NOT NULL REFERENCES executions(id) ON DELETE CASCADE,
+        same_trade INTEGER NOT NULL CHECK(same_trade IN (0,1)), PRIMARY KEY(ledger_id, execution_id)
+      ) STRICT;
+      CREATE UNIQUE INDEX strategy_trade_link_execution_idx ON strategy_trade_links(execution_id) WHERE same_trade = 1;
+      CREATE UNIQUE INDEX strategy_trade_link_ledger_idx ON strategy_trade_links(ledger_id) WHERE same_trade = 1;
+      CREATE TABLE strategy_ai_reports (
+        id TEXT PRIMARY KEY, system_id TEXT NOT NULL REFERENCES trading_systems(id),
+        version_id TEXT NOT NULL REFERENCES trading_system_versions(id), created_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+      ) STRICT;
+      CREATE INDEX strategy_reports_system_idx ON strategy_ai_reports(system_id, created_at DESC);
+      CREATE TABLE strategy_audit (
+        id TEXT PRIMARY KEY, created_at TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ];

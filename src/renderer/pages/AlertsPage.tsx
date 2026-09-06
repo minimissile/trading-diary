@@ -1,5 +1,6 @@
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Alert, App, Button, Empty, Form, Input, InputNumber, Modal, Radio, Segmented, Skeleton, Space, Tag } from 'antd';
 import type { CreateTradeAlertInput, TradeAlert, TradeAlertCondition, TradeAlertStatus } from '../../shared/api.types';
 import {
@@ -21,12 +22,13 @@ interface QuoteFormValues {
 type AlertFilter = 'open' | 'triggered' | 'history' | 'events';
 
 export function AlertsPage(): React.JSX.Element {
+  const [searchParams] = useSearchParams();
   const { message } = App.useApp();
   const [quoteForm] = Form.useForm<QuoteFormValues>();
   const [createForm] = Form.useForm<CreateTradeAlertInput>();
   const { alerts, events, isLoading: loading, refetch } = useAlertsDashboardQuery();
-  const [filter, setFilter] = useState<AlertFilter>('triggered');
-  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<AlertFilter>(() => (searchParams.get('view') === 'open' ? 'open' : 'triggered'));
+  const [query, setQuery] = useState(() => searchParams.get('symbol') ?? '');
   const [createOpen, setCreateOpen] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,7 +61,11 @@ export function AlertsPage(): React.JSX.Element {
       const result = await window.desktop.alerts.evaluatePrice(values.symbol.trim().toUpperCase(), values.price);
       await invalidateWorkspaceData();
       await refetch();
-      if (result.evaluatedCount === 0) {
+      if (result.warning) {
+        setLastEvaluation(
+          `${result.symbol} 已检查 ${result.evaluatedCount} 条提醒，新触发 ${result.newlyTriggered.length} 条。${result.warning}`,
+        );
+      } else if (result.evaluatedCount === 0) {
         setLastEvaluation(`${result.symbol} 当前没有处于监控中的提醒。`);
       } else if (result.newlyTriggered.length === 0) {
         setLastEvaluation(`${result.symbol} 已检查 ${result.evaluatedCount} 条提醒，当前价格尚未满足触发条件。`);
@@ -192,7 +198,8 @@ export function AlertsPage(): React.JSX.Element {
                   <span>{event.title}</span>
                 </div>
                 <p>
-                  {formatAlertCondition(event.condition, event.targetPrice)} · 触发价 {formatPrice(event.triggerPrice)}
+                  {formatAlertCondition(event.condition, event.targetPrice, event.movingAverage)} · 触发价{' '}
+                  {formatPrice(event.triggerPrice)}
                 </p>
                 <div className="alert-card-meta">
                   <span>{formatDateTime(event.triggeredAt)}</span>
@@ -228,7 +235,7 @@ export function AlertsPage(): React.JSX.Element {
                   <Tag>{alertRoleLabels[tradeAlert.role]}</Tag>
                   <Tag color={alertStatusColors[tradeAlert.status]}>{alertStatusLabels[tradeAlert.status]}</Tag>
                 </div>
-                <p>{formatAlertCondition(tradeAlert.condition, tradeAlert.targetPrice)}</p>
+                <p>{formatAlertCondition(tradeAlert.condition, tradeAlert.targetPrice, tradeAlert.movingAverage)}</p>
                 <div className="alert-card-meta">
                   <span>最近检查：{tradeAlert.lastPrice === null ? '尚未检查' : formatPrice(tradeAlert.lastPrice)}</span>
                   <span>

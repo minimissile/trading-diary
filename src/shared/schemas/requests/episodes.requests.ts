@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strategyAllocationsSchema } from '../../trading-system/schemas';
 import { nonNegativeNumberSchema, positiveNumberSchema, symbolSchema } from '../primitives';
 export const episodesServiceRequests = [
   z.object({
@@ -16,6 +17,8 @@ export const episodesServiceRequests = [
     method: z.literal('episodes.addExecution'),
     params: z
       .object({
+        strategyAllocations: strategyAllocationsSchema.optional(),
+        strategyVersionId: z.uuid().nullable().optional(),
         accountId: z.string().trim().min(1).optional(),
         symbol: symbolSchema,
         side: z.enum(['buy', 'sell']),

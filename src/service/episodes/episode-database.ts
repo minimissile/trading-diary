@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { TradingSystemDatabase } from '../trading-system/system-database';
 import type { DatabaseSync } from 'node:sqlite';
 import type { TradeDirection } from '../../shared/api.types';
 import type {
@@ -107,6 +108,8 @@ export class EpisodeDatabase {
     const executionId = randomUUID();
     const idempotencyKey = buildIdempotencyKey(accountId, symbol, input.side, input.tradeAt, input.quantity, input.price);
 
+    const systems = new TradingSystemDatabase(this.db);
+    const strategyBefore = systems.snapshot();
     this.db.exec('BEGIN IMMEDIATE');
     try {
       if (!openEpisode) {
@@ -157,6 +160,8 @@ export class EpisodeDatabase {
         this.db.prepare('UPDATE trade_episodes SET updated_at = ? WHERE id = ?').run(now, episodeId);
       }
 
+      systems.recordTrade(`execution:${executionId}`, input.strategyAllocations, input.planId, input.strategyVersionId);
+      systems.assertNoNewIssues(strategyBefore);
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');

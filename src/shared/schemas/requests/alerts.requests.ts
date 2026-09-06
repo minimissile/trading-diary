@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { positiveNumberSchema, symbolSchema, alertStatusSchema, alertEventActionSchema } from '../primitives';
 import { createAlertParamsSchema } from '../params';
+import { chartAlertsSchema } from '../../alerts/chart-alerts';
 export const alertsServiceRequests = [
+  z.object({ id: z.uuid(), method: z.literal('alerts.createChart'), params: chartAlertsSchema }),
   z.object({
     id: z.uuid(),
     method: z.literal('alerts.list'),

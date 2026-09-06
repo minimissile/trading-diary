@@ -75,6 +75,13 @@ export function registerWorkspaceHandlers({ window, service }: IpcHandlerContext
     assertTrustedSender(event, window);
     return service.request('alerts.create', input);
   });
+  ipcMain.handle(
+    ipcChannels.createChartAlerts,
+    (event, input: import('../../../shared/alerts/chart-alerts').CreateChartAlertsInput) => {
+      assertTrustedSender(event, window);
+      return service.request('alerts.createChart', input);
+    },
+  );
 
   ipcMain.handle(ipcChannels.setAlertStatus, (event, input: { id: string; status: TradeAlertStatus }) => {
     assertTrustedSender(event, window);

@@ -66,6 +66,7 @@ export const updateAccountInputSchema = z
 
 export const createPlanParamsSchema = z
   .object({
+    strategyVersionId: z.uuid().nullable().optional(),
     symbol: symbolSchema,
     name: z.string().trim().min(1).max(80),
     direction: directionSchema,

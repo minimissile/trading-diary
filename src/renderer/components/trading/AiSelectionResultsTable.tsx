@@ -139,7 +139,7 @@ export function AiSelectionResultsTable({
             { value: 'all', label: `全部指标 · ${labels.length}` },
           ]}
         />
-        <span className="stock-strategy-caption">点击表头排序 · 左右滚动查看更多 · 指标日期见表头</span>
+        <span className="stock-strategy-caption">点击表头排序 · 按住表格左右拖动查看更多 · 指标日期见表头</span>
       </div>
       <Table<CandidateRow>
         className="ai-selection-table"

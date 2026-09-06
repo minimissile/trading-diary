@@ -1,4 +1,13 @@
 /* Shared UI skin. Base tokens come from theme-config.json; page layouts stay local. */
+.ant-table-container[data-table-drag-scroll] {
+  cursor: grab;
+}
+html[data-table-dragging],
+html[data-table-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
 /* Ant Design's built-in empty illustrations need distinct tones on graphite panels. */
 .ant-empty-image > svg:is([viewBox='0 0 184 152'], [viewBox='0 0 64 41']) ellipse {
   fill: var(--ui-line);

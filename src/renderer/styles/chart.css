@@ -1,4 +1,37 @@
 /* A dedicated route owns the viewport below the native window controls. */
+.chart-alert-modal .ant-modal-container {
+  border-radius: 0;
+}
+.chart-alert-conditions {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.chart-alert-condition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.chart-alert-condition .ant-input-number,
+.chart-alert-ma-options .ant-input-number {
+  width: 168px;
+}
+.chart-alert-ma-options {
+  border-top: 1px solid var(--td-color-line);
+  padding-top: 12px;
+}
+.chart-alert-ma-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chart-alert-ma-options p {
+  color: var(--td-color-ink-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
 .symbol-chart-page {
   display: flex;
   width: 100%;

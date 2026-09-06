@@ -100,6 +100,7 @@ export type TradeDirection = 'long' | 'short';
 export type TradingPlanStatus = 'draft' | 'watching' | 'holding' | 'completed' | 'cancelled';
 
 export interface TradingPlan {
+  strategyVersionId?: string | null;
   id: string;
   symbol: string;
   name: string;
@@ -115,6 +116,7 @@ export interface TradingPlan {
 }
 
 export interface CreateTradingPlanInput {
+  strategyVersionId?: string | null;
   symbol: string;
   name: string;
   direction: TradeDirection;
@@ -127,10 +129,12 @@ export interface CreateTradingPlanInput {
 }
 
 export type TradeAlertCondition = 'at_or_above' | 'at_or_below';
+export type { CreateChartAlertsInput, MovingAverageAlert } from './alerts/chart-alerts';
 export type TradeAlertRole = 'entry' | 'stop' | 'target' | 'custom';
 export type TradeAlertStatus = 'active' | 'triggered' | 'completed' | 'disabled';
 
 export interface TradeAlert {
+  movingAverage?: import('./alerts/chart-alerts').MovingAverageAlert;
   id: string;
   planId: string | null;
   symbol: string;
@@ -146,6 +150,7 @@ export interface TradeAlert {
 }
 
 export interface CreateTradeAlertInput {
+  movingAverage?: import('./alerts/chart-alerts').MovingAverageAlert;
   symbol: string;
   title: string;
   condition: TradeAlertCondition;
@@ -153,6 +158,7 @@ export interface CreateTradeAlertInput {
 }
 
 export interface QuoteEvaluationResult {
+  warning?: string;
   symbol: string;
   price: number;
   evaluatedCount: number;
@@ -464,6 +470,7 @@ export interface DesktopApi {
   alerts: {
     list: () => Promise<TradeAlert[]>;
     create: (input: CreateTradeAlertInput) => Promise<TradeAlert>;
+    createChart: (input: import('./alerts/chart-alerts').CreateChartAlertsInput) => Promise<TradeAlert[]>;
     setStatus: (id: string, status: TradeAlertStatus) => Promise<TradeAlert>;
     evaluatePrice: (symbol: string, price: number) => Promise<QuoteEvaluationResult>;
     listEvents: (limit?: number) => Promise<AlertEvent[]>;

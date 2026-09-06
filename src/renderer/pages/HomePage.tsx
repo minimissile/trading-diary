@@ -51,7 +51,7 @@ export function HomePage(): React.JSX.Element {
       type: '触发提醒',
       symbol: alert.title,
       code: alert.symbol,
-      description: formatAlertCondition(alert.condition, alert.targetPrice),
+      description: formatAlertCondition(alert.condition, alert.targetPrice, alert.movingAverage),
       price: formatPrice(alert.lastPrice ?? alert.targetPrice),
       change: '已触发',
       status: '待处理',
