@@ -158,7 +158,9 @@ export interface ClosedPositionSummary {
   symbol: string;
   name: string;
   kind: InstrumentKind;
+  /** 含已确认分红的累计收益。 */
   totalRealizedPnl: number;
+  dividendPnl: number;
   sellCount: number;
   totalQuantitySold: number;
   firstSellAt: string;
@@ -166,7 +168,9 @@ export interface ClosedPositionSummary {
 }
 
 export interface RealizedHistorySummary {
+  /** 含已确认分红的累计收益。 */
   totalRealizedPnl: number;
+  dividendPnl: number;
   tradeCount: number;
   winCount: number;
   lossCount: number;

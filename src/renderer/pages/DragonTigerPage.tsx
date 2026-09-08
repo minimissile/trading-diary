@@ -228,6 +228,53 @@ export function DragonTigerPage(): React.JSX.Element {
     setSelected(null);
     setSubmitted(parsed.data);
   };
+  const activeFilters: Array<{ key: string; label: string; fields: Array<keyof Draft> }> = [];
+  const applied: Draft = input ?? {};
+  const addFilter = (key: string, label: string, fields: Array<keyof Draft> = [key as keyof Draft]) =>
+    activeFilters.push({ key, label, fields });
+  if (input && (input.startDate !== latestDate || input.endDate !== latestDate)) {
+    addFilter('dates', `日期：${input.startDate} 至 ${input.endDate}`, ['startDate', 'endDate']);
+  }
+  if (applied.symbol || applied.keyword) addFilter('keyword', `标的：${applied.symbol || applied.keyword}`, ['keyword', 'symbol']);
+  if (applied.exchange) addFilter('exchange', `市场：${LHB_EXCHANGE_LABELS[applied.exchange]}`);
+  if (applied.securityType && applied.securityType !== 'stock')
+    addFilter('securityType', `证券：${applied.securityType === 'bond' ? '可转债' : 'A 股与可转债'}`, ['securityType', 'board']);
+  if (applied.board) addFilter('board', `板块：${applied.board}`);
+  if (applied.period) addFilter('period', `榜单：${LHB_PERIOD_LABELS[applied.period]}`);
+  if (applied.reasonCode) addFilter('reasonCode', `原因：${result.data?.facets.reasons.find((row) => row.code === applied.reasonCode)?.text ?? applied.reasonCode}`);
+  if (applied.reason) addFilter('reason', `原因包含：${applied.reason}`);
+  if (applied.interpretation) addFilter('interpretation', `解读包含：${applied.interpretation}`);
+  if (applied.hasInstitution !== undefined) addFilter('hasInstitution', applied.hasInstitution ? '有机构统计' : '无机构统计记录');
+  if (applied.view === 'stocks') addFilter('view', '视图：标的次数统计', ['view', 'sort']);
+  if (applied.countMode === 'events') addFilter('countMode', '计次：每条上榜原因计一次');
+  for (const field of [...LHB_NUMERIC_FILTERS, { field: 'appearances', label: '上榜次数', unit: '次', scale: 1 } as const]) {
+    const [min, max] = lhbRangeKeys(field.field);
+    for (const [key, sign] of [[min, '≥'], [max, '≤']] as const) {
+      const value = applied[key];
+      if (value !== undefined) addFilter(key, `${field.label} ${sign} ${(value / field.scale).toLocaleString('zh-CN', { maximumFractionDigits: 6 })} ${field.unit}`);
+    }
+  }
+  const removeFilter = (filter: (typeof activeFilters)[number]) => {
+    if (!input) return;
+    const next: Draft = { ...input, keyword: input.symbol ?? input.keyword };
+    delete next.symbol;
+    for (const field of filter.fields) delete next[field];
+    if (filter.key === 'dates') {
+      next.startDate = latestDate;
+      next.endDate = latestDate;
+      setCalendarPeriod('day');
+      setCalendarAnchor(latestDate ?? null);
+    }
+    // 取消指定股票后仍遵守全市场最多 92 天的查询范围。
+    if (!/^\d{6}$/u.test(next.keyword ?? '') && next.startDate && next.endDate &&
+      dayjs(next.endDate).diff(dayjs(next.startDate), 'day') > 91) {
+      next.startDate = dayjs(next.endDate).subtract(91, 'day').format('YYYY-MM-DD');
+      setCalendarPeriod('custom');
+      setCalendarAnchor(next.startDate);
+    }
+    setDraft(next);
+    submit(next);
+  };
   const latest = async () => {
     setLatestLoading(true);
     try {
@@ -761,7 +808,7 @@ export function DragonTigerPage(): React.JSX.Element {
             onChange={(minAppearances, maxAppearances) => patch({ minAppearances, maxAppearances })}
           />
         </div>
-        <div className="lhb-filter-actions">
+        <div className="lhb-quick-filters">
           <Space wrap>
             <Button size="small" onClick={() => void latest()} loading={latestLoading}>
               最新榜单
@@ -799,6 +846,16 @@ export function DragonTigerPage(): React.JSX.Element {
               净买入 ≥ 5000 万
             </Button>
           </Space>
+        </div>
+        <div className="lhb-filter-actions">
+          <div className="lhb-active-filters" aria-label="当前生效的筛选条件">
+            <span className="lhb-active-filters-label">当前筛选</span>
+            {activeFilters.length ? activeFilters.map((filter) => (
+              <Tag key={filter.key} closable onClose={(event) => { event.preventDefault(); removeFilter(filter); }}>
+                <span className="lhb-filter-tag-label" title={filter.label}>{filter.label}</span>
+              </Tag>
+            )) : <span className="lhb-active-filters-label">最新榜单 · 无附加条件</span>}
+          </div>
           <Space>
             <Button
               onClick={() => {

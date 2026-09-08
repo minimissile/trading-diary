@@ -1,9 +1,10 @@
 import type { MarketQuote } from '../../../shared/market/types';
 import type { QuoteStreamTarget } from '../../../shared/market/quote-stream';
-import { EASTMONEY_QUOTE_REFERER } from './endpoints';
+import { EASTMONEY_PUSH_ORIGIN, EASTMONEY_QUOTE_REFERER } from './endpoints';
 import { toSecidForVenue } from './symbols';
 
-const STREAM_ORIGIN = 'https://push2.eastmoney.com';
+// 与普通行情使用同一个可用节点；连接首包失败时才尝试备用节点。
+const STREAM_ORIGINS = [EASTMONEY_PUSH_ORIGIN, 'https://push2.eastmoney.com'] as const;
 const FIELDS = 'f43,f44,f45,f46,f47,f48,f57,f58,f59,f60,f86,f162,f167,f169,f170';
 const CONNECT_TIMEOUT_MS = 15_000;
 const IDLE_TIMEOUT_MS = 90_000;
@@ -77,10 +78,12 @@ export function mapStreamQuote(target: QuoteStreamTarget, row: Record<string, un
 }
 
 class EmptyQuoteError extends Error {}
+class QuoteSymbolMismatchError extends Error {}
 
 async function connect(
   target: QuoteStreamTarget,
   secid: string,
+  origin: string,
   signal: AbortSignal,
   onQuote: (quote: MarketQuote) => void,
   fetcher: typeof fetch,
@@ -91,7 +94,7 @@ async function connect(
   if (signal.aborted) abort();
   let timeout = setTimeout(abort, CONNECT_TIMEOUT_MS);
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-  const url = new URL('/api/qt/stock/sse', STREAM_ORIGIN);
+  const url = new URL('/api/qt/stock/sse', origin);
   url.search = new URLSearchParams({ secid, fields: FIELDS, fltt: '2', invt: '2', mpi: '2000' }).toString();
   try {
     const response = await fetcher(url, {
@@ -106,12 +109,14 @@ async function connect(
     const parser = new QuoteSseDecoder((data) => {
       if (controller.signal.aborted) return;
       const payload = JSON.parse(data) as { rc?: number; full?: number; data?: Record<string, unknown> | null };
+      // 已收到首包后的 data:null 是保活心跳（即使 full=1），不是空标的或新报价。
+      if (payload.rc === 0 && payload.data === null && row.f57 === target.symbol) return;
       if (payload.rc !== 0 || !payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
         throw new EmptyQuoteError('该标的暂未返回推送行情');
       }
       // 后续消息常常仅含变化字段；full=1（包括重连首包）重新建立快照。
       row = payload.full === 1 ? { ...payload.data } : { ...row, ...payload.data };
-      if (row.f57 !== target.symbol) throw new Error('行情推送标的与订阅不一致');
+      if (row.f57 !== target.symbol) throw new QuoteSymbolMismatchError('行情推送标的与订阅不一致');
       onQuote(mapStreamQuote(target, row));
     });
     reader = response.body.getReader();
@@ -143,11 +148,31 @@ export async function streamEastMoneyQuote(
   // 美股在东财分为纳斯达克、纽交所和美交所，不能把所有代码固定到 105。
   const secids = target.venue === 'US' ? [105, 106, 107].map((market) => `${market}.${target.symbol}`) : [secid];
   for (const candidate of secids) {
-    signal.throwIfAborted();
-    try {
-      return await connect(target, candidate, signal, onQuote, fetcher);
-    } catch (error) {
-      if (!(error instanceof EmptyQuoteError) || candidate === secids.at(-1)) throw error;
+    for (const origin of STREAM_ORIGINS) {
+      signal.throwIfAborted();
+      let receivedQuote = false;
+      try {
+        return await connect(
+          target,
+          candidate,
+          origin,
+          signal,
+          (quote) => {
+            receivedQuote = true;
+            onQuote(quote);
+          },
+          fetcher,
+        );
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof QuoteSymbolMismatchError) throw error;
+        if (error instanceof EmptyQuoteError) {
+          if (candidate === secids.at(-1)) throw error;
+          break;
+        }
+        // 已经收到行情后的断线交给订阅服务退避重连，避免快速重复首包。
+        if (receivedQuote || origin === STREAM_ORIGINS.at(-1)) throw error;
+      }
     }
   }
 }

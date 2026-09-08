@@ -614,8 +614,10 @@
   min-height: 0;
 }
 
-.symbol-chart-canvas[hidden] {
-  display: none;
+.symbol-chart-canvas,
+.intraday-panel,
+.intraday-state {
+  background: var(--td-color-canvas);
 }
 
 .intraday-panel {
@@ -624,7 +626,6 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background: var(--td-color-surface);
 }
 
 .intraday-state {

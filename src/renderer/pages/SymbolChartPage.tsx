@@ -388,30 +388,33 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
             aria-label={`${isIntraday ? name : (displayedData?.name ?? name)} ${isIntraday ? '分时图' : 'K 线图'}`}
             aria-busy={!isIntraday && bars.isPending}
           >
-            <div className="symbol-chart-canvas" hidden={isIntraday}>
-              <TradingChart
-                data={displayedData}
-                mainIndicators={indicators.main}
-                subIndicators={subIndicators}
-                paneHeights={settings.paneHeights}
-                onPaneHeightsChange={(heights) => changeSettings({ paneHeights: { ...settings.paneHeights, ...heights } })}
-                tradeMarkers={bars.data ? tradeMarkers : []}
-                showTradeMarkers={settings.showTradeMarkers}
-                events={displayedEvents}
-                showEvents={settings.showEvents}
-                onLoadError={(message) => setChartError({ key: errorKey, message })}
-                onDayClick={
-                  bars.data
-                    ? (timestamp) =>
-                        setHistoryDay({
-                          symbol,
-                          name,
-                          date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(timestamp),
-                        })
-                    : undefined
-                }
-              />
-            </div>
+            {/* Recreate at its visible size so returning from intraday restores the default viewport. */}
+            {!isIntraday ? (
+              <div className="symbol-chart-canvas">
+                <TradingChart
+                  data={displayedData}
+                  mainIndicators={indicators.main}
+                  subIndicators={subIndicators}
+                  paneHeights={settings.paneHeights}
+                  onPaneHeightsChange={(heights) => changeSettings({ paneHeights: { ...settings.paneHeights, ...heights } })}
+                  tradeMarkers={bars.data ? tradeMarkers : []}
+                  showTradeMarkers={settings.showTradeMarkers}
+                  events={displayedEvents}
+                  showEvents={settings.showEvents}
+                  onLoadError={(message) => setChartError({ key: errorKey, message })}
+                  onDayClick={
+                    bars.data
+                      ? (timestamp) =>
+                          setHistoryDay({
+                            symbol,
+                            name,
+                            date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(timestamp),
+                          })
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
             {isIntraday ? <IntradayChart key={symbol} symbol={symbol} name={name} revision={revision} /> : null}
             {!isIntraday && !bars.data ? (
               <div className={`symbol-chart-load-notice${displayedData ? '' : ' is-initial'}`} role="status">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PortfolioLedgerEntry } from '../src/shared/portfolio/types';
+import type { PortfolioDividendRecord, PortfolioLedgerEntry } from '../src/shared/portfolio/types';
 import {
   buildRealizedHistory,
   computeRealizedTrades,
@@ -71,5 +71,59 @@ describe('computeRealizedTrades', () => {
     ]);
 
     expect(trades[0]?.tTradingPnl).toBeNull();
+  });
+});
+
+function dividend(partial: Partial<PortfolioDividendRecord> = {}): PortfolioDividendRecord {
+  return {
+    id: 'd1', accountId: 'acc-1', symbol: '600941', name: '测试', kind: 'stock',
+    exDividendDate: '2026-05-01', recordDate: null, payDate: null,
+    cashPerShare: 0.5, eligibleQuantity: 100, cashAmount: 50,
+    status: 'confirmed', source: 'manual', payoutMode: 'cash',
+    reinvestLedgerId: null, reinvestQuantity: null, ...partial,
+  };
+}
+
+describe('realized history dividends', () => {
+  const ledger = [
+    entry({ symbol: '600941', side: 'buy', quantity: 100, tradeAt: '2025-01-01', price: 10 }),
+    entry({ symbol: '600941', side: 'sell', quantity: 100, tradeAt: '2026-06-01', price: 11 }),
+  ];
+
+  it('includes confirmed dividends with annual and account-specific lifetime totals', () => {
+    const history = buildRealizedHistory(ledger, 2026, [
+      dividend(),
+      dividend({ id: 'prior', exDividendDate: '2025-05-01', cashAmount: 20 }),
+      dividend({ id: 'other', accountId: 'acc-2', cashAmount: 30 }),
+      dividend({ id: 'estimated', status: 'estimated', cashAmount: 500 }),
+      dividend({ id: 'rejected', status: 'rejected', cashAmount: 500 }),
+    ]);
+    expect(history.summary.totalRealizedPnl).toBe(180);
+    expect(history.summary.dividendPnl).toBe(80);
+    expect(history.summary.tradeCount).toBe(1);
+    expect(history.summary.winCount).toBe(1);
+    expect(history.trades[0]?.realizedPnl).toBe(100);
+    expect(history.closedPositions[0]?.totalRealizedPnl).toBe(170);
+    expect(history.closedPositions[0]?.dividendPnl).toBe(70);
+  });
+
+  it('includes dividend income in a year without sells', () => {
+    const history = buildRealizedHistory(ledger, 2025, [
+      dividend({ exDividendDate: '2025-12-31', payDate: '2026-01-02' }),
+    ]);
+    expect(history.summary.totalRealizedPnl).toBe(50);
+    expect(history.summary.tradeCount).toBe(0);
+    expect(history.closedPositions).toHaveLength(0);
+  });
+
+  it('counts reinvested dividends once alongside the reinvestment cost basis', () => {
+    const history = buildRealizedHistory([
+      ledger[0]!,
+      entry({ id: 'reinvest', symbol: '600941', side: 'dividend_reinvest', quantity: 5, price: 10, tradeAt: '2026-05-01' }),
+      entry({ ...ledger[1]!, quantity: 105 }),
+    ], undefined, [dividend({ payoutMode: 'reinvest', reinvestLedgerId: 'reinvest', reinvestQuantity: 5 })]);
+    expect(history.trades[0]?.realizedPnl).toBe(105);
+    expect(history.summary.totalRealizedPnl).toBe(155);
+    expect(history.closedPositions[0]?.totalRealizedPnl).toBe(155);
   });
 });

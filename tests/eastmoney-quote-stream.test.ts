@@ -77,7 +77,7 @@ describe('Eastmoney SSE wire format', () => {
     expect(quotes[1]).toMatchObject({ name: '贵州茅台', price: 1331, prevClose: 1320, changePercent: 0.83 });
     expect(quotes[2]).toMatchObject({ price: null, prevClose: null, quotedAt: undefined });
     const url = fetcher.mock.calls[0]![0] as URL;
-    expect(url.origin).toBe('https://push2.eastmoney.com');
+    expect(url.origin).toBe('https://push2delay.eastmoney.com');
     expect(url.pathname).toBe('/api/qt/stock/sse');
     expect(url.searchParams.get('fltt')).toBe('2');
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -102,6 +102,26 @@ describe('Eastmoney SSE wire format', () => {
       ),
     ).rejects.toThrow('连接失败');
     expect(onQuote).not.toHaveBeenCalled();
+  });
+
+  it('accepts null-data keepalives after the first quote without refreshing the quote timestamp', async () => {
+    const quotes: MarketQuote[] = [];
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        response([
+          frame({ rc: 0, full: 1, data: { f57: '600519', f43: 1330, f86: 1788509493 } }),
+          frame({ rc: 0, rt: 2, full: 1, data: null }),
+          frame({ rc: 0, rt: 2, full: 1, data: null }),
+          frame({ rc: 0, full: 0, data: { f43: 1331 } }),
+        ]),
+      );
+    await expect(
+      streamEastMoneyQuote(target, new AbortController().signal, (quote) => quotes.push(quote), fetcher),
+    ).rejects.toThrow('断开');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(quotes.map((quote) => quote.price)).toEqual([1330, 1331]);
+    expect(quotes[1]?.quotedAt).toBe(quotes[0]?.quotedAt);
   });
 
   it('cancels the reader and does not emit queued data after cancellation', async () => {
@@ -149,7 +169,42 @@ describe('Eastmoney SSE wire format', () => {
     const result = expect(streamEastMoneyQuote(target, new AbortController().signal, vi.fn(), fetcher)).rejects.toThrow(
       'aborted',
     );
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     await result;
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the other node when the preferred connection fails before its first quote', async () => {
+    const abort = new AbortController();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(response([frame({ rc: 0, full: 1, data: { f57: '600519', f43: 1330 } })]));
+    const quotes: MarketQuote[] = [];
+    await streamEastMoneyQuote(
+      target,
+      abort.signal,
+      (quote) => {
+        quotes.push(quote);
+        abort.abort();
+      },
+      fetcher,
+    );
+    expect(fetcher.mock.calls.map(([url]) => (url as URL).origin)).toEqual([
+      'https://push2delay.eastmoney.com',
+      'https://push2.eastmoney.com',
+    ]);
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0]?.price).toBe(1330);
+  });
+
+  it('does not start a fallback connection after the subscription was cancelled', async () => {
+    const abort = new AbortController();
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(() => {
+      abort.abort();
+      return Promise.reject(new Error('cancelled'));
+    });
+    await expect(streamEastMoneyQuote(target, abort.signal, vi.fn(), fetcher)).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

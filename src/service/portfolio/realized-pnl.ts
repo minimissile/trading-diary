@@ -1,6 +1,7 @@
 import type {
   ClosedPositionSummary,
   PortfolioLedgerEntry,
+  PortfolioDividendRecord,
   PortfolioRealizedHistoryView,
   RealizedHistorySummary,
   RealizedTradeView,
@@ -135,6 +136,7 @@ export function computeClosedPositionSummaries(
       accountId: sorted[0]!.accountId,
       symbol: sorted[0]!.symbol,
       kind: sorted[0]!.kind,
+      dividendPnl: 0,
       totalRealizedPnl: sorted.reduce((sum, item) => sum + item.realizedPnl, 0),
       sellCount: sorted.length,
       totalQuantitySold: sorted.reduce((sum, item) => sum + item.quantity, 0),
@@ -159,6 +161,7 @@ export function summarizeRealizedTrades(trades: readonly RealizedTradeCore[]): R
 
   return {
     totalRealizedPnl,
+    dividendPnl: 0,
     tradeCount: trades.length,
     winCount,
     lossCount,
@@ -168,6 +171,7 @@ export function summarizeRealizedTrades(trades: readonly RealizedTradeCore[]): R
 export function buildRealizedHistory(
   entries: readonly PortfolioLedgerEntry[],
   year?: number,
+  dividends: readonly PortfolioDividendRecord[] = [],
 ): Omit<PortfolioRealizedHistoryView, 'trades' | 'closedPositions'> & {
   trades: RealizedTradeCore[];
   closedPositions: ClosedPositionCore[];
@@ -179,9 +183,22 @@ export function buildRealizedHistory(
   const allClosed = computeClosedPositionSummaries(allTrades, openKeys);
   const closedPositions = year ? allClosed.filter((item) => item.lastSellAt.slice(0, 4) === String(year)) : allClosed;
 
-  return {
-    trades,
-    closedPositions,
-    summary: summarizeRealizedTrades(trades),
-  };
+  const confirmedDividends = dividends.filter((record) => record.status === 'confirmed');
+  const dividendsByPosition = new Map<string, number>();
+  const summary = summarizeRealizedTrades(trades);
+  for (const record of confirmedDividends) {
+    const key = positionGroupKey(record.accountId, record.symbol);
+    dividendsByPosition.set(key, (dividendsByPosition.get(key) ?? 0) + record.cashAmount);
+    if (!year || record.exDividendDate.slice(0, 4) === String(year)) {
+      summary.dividendPnl += record.cashAmount;
+    }
+  }
+  summary.totalRealizedPnl += summary.dividendPnl;
+  // 已清仓汇总沿用全历史累计口径，年份仅筛选最后卖出年份。
+  for (const position of closedPositions) {
+    position.dividendPnl = dividendsByPosition.get(positionGroupKey(position.accountId, position.symbol)) ?? 0;
+    position.totalRealizedPnl += position.dividendPnl;
+  }
+
+  return { trades, closedPositions, summary };
 }

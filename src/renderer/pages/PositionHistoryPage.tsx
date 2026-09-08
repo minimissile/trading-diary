@@ -170,6 +170,13 @@ export function PositionHistoryPage(): React.JSX.Element {
         render: (value: string) => formatTradeDate(value),
       },
       {
+        title: '分红收益',
+        dataIndex: 'dividendPnl',
+        width: 108,
+        align: 'right',
+        render: (value: number) => <ValueDisplay kind="pnl" value={value} />,
+      },
+      {
         title: '累计盈亏',
         dataIndex: 'totalRealizedPnl',
         width: 116,
@@ -216,7 +223,7 @@ export function PositionHistoryPage(): React.JSX.Element {
                 kind="pnl"
                 value={summary?.totalRealizedPnl ?? 0}
               />
-              <span>{year} 年</span>
+              <span>{year} 年 · 含分红 <ValueDisplay kind="pnl" value={summary?.dividendPnl ?? 0} /></span>
             </article>
             <article className="portfolio-metric-card">
               <small>卖出笔数</small>
@@ -291,7 +298,7 @@ export function PositionHistoryPage(): React.JSX.Element {
             )}
             <details className="history-method">
               <summary>查看统计口径</summary>
-              <p>每笔卖出的已实现盈亏使用移动加权成本；做 T 收益为同日先买后卖配对；已清仓汇总完全退出的标的。</p>
+              <p>每笔卖出的已实现盈亏使用移动加权成本，不分摊分红；做 T 收益为同日先买后卖配对。年度累计盈亏包含当年卖出盈亏及按除权日归年的已确认分红（含红利再投）。已清仓汇总按最后卖出年份筛选，累计盈亏包含该账户标的全历史卖出盈亏及已确认分红。</p>
             </details>
           </section>
         </>

@@ -117,6 +117,9 @@
 .lhb-results {
   overflow: visible;
 }
+.lhb-page .lhb-results > .ant-alert {
+  margin-inline: 24px;
+}
 /* 公共表格外框的 overflow:hidden 会截断 sticky 与页面滚动容器的关联。 */
 .lhb-page .lhb-results .ant-table-wrapper {
   overflow: visible;
@@ -183,13 +186,17 @@
 }
 .lhb-reason-cell {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   font-size: 12px;
   line-height: 1.7;
 }
 .lhb-reason-cell .ant-tag {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 0;
 }
 .lhb-results .ant-pagination {
   padding: 0 20px;
@@ -339,4 +346,38 @@
   .lhb-count-controls {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.lhb-quick-filters {
+  margin-top: 16px;
+}
+.lhb-active-filters {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lhb-active-filters-label {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.lhb-active-filters .ant-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 0;
+}
+.lhb-filter-tag-label {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lhb-active-filters .ant-tag-close-icon {
+  flex-shrink: 0;
+}
+.lhb-filter-actions > .ant-space {
+  flex-shrink: 0;
 }

@@ -280,7 +280,10 @@ export class PortfolioService {
   async getRealizedHistory(accountId?: string, year?: number): Promise<PortfolioRealizedHistoryView> {
     const portfolio = this.database.portfolio;
     const ledger = isAllAccountsId(accountId) ? portfolio.listAllLedger() : portfolio.listLedger(accountId);
-    const history = buildRealizedHistory(ledger, year);
+    const dividends = isAllAccountsId(accountId)
+      ? portfolio.listAllDividends()
+      : portfolio.listDividends(portfolio.resolveAccountId(accountId));
+    const history = buildRealizedHistory(ledger, year, dividends);
 
     const symbols = [
       ...new Set([...history.trades.map((item) => item.symbol), ...history.closedPositions.map((item) => item.symbol)]),
