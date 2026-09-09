@@ -110,6 +110,8 @@ export type KLineAdjust = 'none' | 'forward' | 'backward';
 
 /** 单根 K 线，字段与 klinecharts 数据模型兼容。 */
 export interface KLineBar {
+  /** 历史当日换手率，百分数；缺失时不能进行筹码估算。 */
+  turnoverRate?: number;
   timestamp: number;
   open: number;
   high: number;

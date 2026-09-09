@@ -308,6 +308,7 @@ function parseExchangeKLineRow(row: string): KLineBar | null {
   const low = Number(parts[4]);
   const volume = Number(parts[5]);
   const turnover = Number(parts[6]);
+  const turnoverRate = parts[10]?.trim() ? Number(parts[10]) : NaN;
 
   if (!Number.isFinite(timestamp) || !Number.isFinite(open) || !Number.isFinite(close)) {
     return null;
@@ -321,6 +322,7 @@ function parseExchangeKLineRow(row: string): KLineBar | null {
     close,
     volume: Number.isFinite(volume) ? volume : 0,
     turnover: Number.isFinite(turnover) ? turnover : 0,
+    ...(Number.isFinite(turnoverRate) && turnoverRate >= 0 ? { turnoverRate } : {}),
   };
 }
 

@@ -1,5 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { dispose, init, type Chart } from 'klinecharts';
+import { Button } from 'antd';
+import { ChipDistribution } from './ChipDistribution';
+import { inferCnVenueFromSymbol, parseInstrumentPositionKey } from '../../../shared/market/instrument-id';
 import type { ChartTradeMarker } from '../../../shared/chart/trade-markers';
 import type { KLineListResult } from '../../../shared/market/types';
 import { applyTradeMarkersToChart } from '../../lib/chart/apply-trade-markers';
@@ -30,6 +33,10 @@ const CHART_LAYOUT = { pane: { height: 72, minHeight: 36 } } as const;
 export function TradingChart(props: TradingChartProps): React.JSX.Element {
   const { data, mainIndicators, subIndicators, tradeMarkers, showTradeMarkers, events, showEvents } = props;
   const [hoveredEvent, setHoveredEvent] = useState<ChartEventHover | null>(null);
+  const [showChips, setShowChips] = useState(true);
+  const [chipDay, setChipDay] = useState<{ data: KLineListResult; timestamp?: number }>();
+  const venue = data ? (parseInstrumentPositionKey(data.symbol)?.venue ?? inferCnVenueFromSymbol(data.symbol)) : null;
+  const canShowChips = data?.kind === 'stock' && data.period === '1d' && (venue === 'SH' || venue === 'SZ');
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const generationRef = useRef(0);
@@ -121,6 +128,18 @@ export function TradingChart(props: TradingChartProps): React.JSX.Element {
       }
     };
     chart.subscribeAction('onCandleBarClick', onCandleClick);
+    const onCrosshair = (event: unknown): void => {
+      const current = propsRef.current.data;
+      if (!current) return;
+      const crosshair = event as { x?: number; kLineData?: { timestamp?: number } } | null;
+      const points = typeof crosshair?.x === 'number' ? chart.convertFromPixel([{ x: crosshair.x }]) : undefined;
+      const point = Array.isArray(points) ? points[0] : points;
+      const timestamp = crosshair?.kLineData?.timestamp ?? point?.timestamp;
+      setChipDay((previous) =>
+        previous?.data === current && previous.timestamp === timestamp ? previous : { data: current, timestamp },
+      );
+    };
+    chart.subscribeAction('onCrosshairChange', onCrosshair);
     const resizeObserver = new ResizeObserver(() => chart.resize());
     resizeObserver.observe(container);
 
@@ -130,6 +149,7 @@ export function TradingChart(props: TradingChartProps): React.JSX.Element {
       generationRef.current += 1;
       chart.unsubscribeAction('onPaneDrag', onPaneDrag);
       chart.unsubscribeAction('onCandleBarClick', onCandleClick);
+      chart.unsubscribeAction('onCrosshairChange', onCrosshair);
       resizeObserver.disconnect();
       dispose(container);
       chartRef.current = null;
@@ -164,29 +184,39 @@ export function TradingChart(props: TradingChartProps): React.JSX.Element {
   }, [tradeMarkers, showTradeMarkers, events, showEvents, refreshTradeMarkers]);
 
   return (
-    <div className="trading-chart-frame" onMouseLeave={() => setHoveredEvent(null)}>
-      <div className="trading-chart-host" ref={containerRef} />
-      {hoveredEvent ? (
-        <div
-          className="chart-event-tooltip"
-          role="tooltip"
-          style={{
-            left: `clamp(8px, ${hoveredEvent.x + 12}px, calc(100% - 360px))`,
-            bottom: `max(8px, calc(100% - ${hoveredEvent.y}px + 16px))`,
-          }}
-        >
-          {hoveredEvent.events.map((event) => (
-            <div key={event.id}>
-              <strong>
-                {event.date} · {event.title}
-              </strong>
-              {event.details.map((detail, index) => (
-                <p key={index}>{detail}</p>
-              ))}
-            </div>
-          ))}
-        </div>
-      ) : null}
+    <div className="trading-chart-with-chips">
+      <div className="trading-chart-frame" onMouseLeave={() => setHoveredEvent(null)}>
+        <div className="trading-chart-host" ref={containerRef} />
+        {canShowChips && (
+          <Button size="small" className="chip-toggle" onClick={() => setShowChips(!showChips)}>
+            {showChips ? '收起筹码' : '筹码分布'}
+          </Button>
+        )}
+        {hoveredEvent ? (
+          <div
+            className="chart-event-tooltip"
+            role="tooltip"
+            style={{
+              left: `clamp(8px, ${hoveredEvent.x + 12}px, calc(100% - 360px))`,
+              bottom: `max(8px, calc(100% - ${hoveredEvent.y}px + 16px))`,
+            }}
+          >
+            {hoveredEvent.events.map((event) => (
+              <div key={event.id}>
+                <strong>
+                  {event.date} · {event.title}
+                </strong>
+                {event.details.map((detail, index) => (
+                  <p key={index}>{detail}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {canShowChips && showChips && data && (
+        <ChipDistribution data={data} timestamp={chipDay?.data === data ? chipDay.timestamp : undefined} />
+      )}
     </div>
   );
 }
