@@ -280,16 +280,11 @@
 .trading-chart-with-chips .trading-chart-frame {
   min-width: 0;
 }
-.chip-toggle {
-  position: absolute;
-  right: 70px;
-  top: 32px;
-  z-index: 5;
-}
 .chip-panel {
-  flex: 0 0 210px;
-  width: 210px;
-  padding: 12px;
+  box-sizing: border-box;
+  flex: 0 0 280px;
+  width: 280px;
+  padding: 16px 14px;
   border-left: 1px solid var(--ui-line);
   background: var(--workspace-panel-glass, var(--ui-panel));
   color: var(--ui-secondary-text);
@@ -300,17 +295,23 @@
   display: block;
   color: var(--ui-text);
   margin-bottom: 8px;
+  font-size: 14px;
 }
 .chip-panel small {
   display: block;
   color: var(--ui-muted);
   font-size: 11px;
   margin-top: 5px;
+  line-height: 1.65;
 }
 .chip-panel strong small {
   display: inline;
   margin-left: 6px;
   color: var(--ui-secondary);
+  padding: 2px 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  font-weight: 400;
 }
 .chip-panel svg {
   display: block;
@@ -319,25 +320,42 @@
   margin: 8px 0;
 }
 .chip-panel dl {
-  margin: 8px 0;
+  margin: 8px 0 14px;
+  padding: 0 10px;
+  background: var(--ui-inset);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
 }
 .chip-panel dl > div {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--ui-line);
+}
+.chip-panel dl > div:last-child {
+  border-bottom: 0;
+}
+.chip-panel dt {
+  flex-shrink: 0;
 }
 .chip-panel dd {
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+.chip-panel dl > div:nth-child(-n + 2) dd {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
 }
 @media (max-width: 1000px) {
   .chip-panel {
-    flex-basis: 175px;
-    width: 175px;
-    padding: 8px;
+    flex-basis: 240px;
+    width: 240px;
+    padding: 12px 10px;
   }
 }
 
@@ -471,8 +489,7 @@
 }
 
 .chart-stock-row:focus-visible {
-  outline: 1px solid var(--td-color-accent);
-  outline-offset: -2px;
+  outline: none;
 }
 
 .chart-stock-name,

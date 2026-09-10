@@ -1,5 +1,6 @@
 import {
   ImportOutlined,
+  FireOutlined,
   PlusOutlined,
   ProjectOutlined,
   RightOutlined,
@@ -192,6 +193,9 @@ export function HomePage(): React.JSX.Element {
           <p>聚焦下一步行动，按计划执行并沉淀每一次交易决策。</p>
         </div>
         <div className="home-header-actions">
+          <Button className="ui-button-secondary" icon={<FireOutlined />} onClick={() => void navigate(routePaths.todayLimitUp)}>
+            今日涨停
+          </Button>
           <Button icon={<ImportOutlined />} onClick={() => void navigate(routePaths.import)}>
             导入成交
           </Button>

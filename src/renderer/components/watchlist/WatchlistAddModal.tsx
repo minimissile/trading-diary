@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Modal, Select, Space, Switch } from 'antd';
+import { Alert, App, Button, Form, Input, Modal, Select, Space, Switch } from 'antd';
 import type { MarketSearchHit } from '../../../shared/market/types';
 import type { PersonalWatchlistItem, WatchlistGroup } from '../../../shared/watchlist/personal';
 import { marketLookupKey, parseInstrumentInput } from '../../../shared/market/instrument-id';
@@ -12,6 +12,7 @@ interface Values {
   groupIds: string[];
   tags: string[];
   starred: boolean;
+  note: string;
 }
 export function WatchlistAddModal({
   groups,
@@ -41,7 +42,7 @@ export function WatchlistAddModal({
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ symbol: seed, groupIds: [], tags: [], starred: false }}
+        initialValues={{ symbol: seed, groupIds: [], tags: [], starred: false, note: '' }}
         onFinish={(values) =>
           void run(async () => {
             const result = await window.desktop.watchlist.add({ ...values, symbol: hit ? marketLookupKey(hit) : values.symbol });
@@ -94,6 +95,14 @@ export function WatchlistAddModal({
         </Form.Item>
         <Form.Item label="标签" name="tags">
           <Select mode="tags" maxCount={20} tokenSeparators={['，', ',']} placeholder="如：行业龙头、等待财报" />
+        </Form.Item>
+        <Form.Item label="备注" name="note">
+          <Input.TextArea
+            rows={3}
+            maxLength={2000}
+            showCount
+            placeholder="例如：2025 年净利润在行业排名第 3；可记录统计口径、数据来源等。"
+          />
         </Form.Item>
         <Form.Item label="重点关注" name="starred" valuePropName="checked">
           <Switch />

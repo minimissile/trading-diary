@@ -1,4 +1,5 @@
 import type { WatchlistQuoteSnapshot } from './market/quote-stream';
+import type { LimitUpSnapshot } from './market/limit-up';
 import type { IntradayResult } from './market/types';
 import type {
   PortfolioLedgerEntry,
@@ -286,6 +287,7 @@ export interface ServiceContract
     params: { symbol: string; period?: KLinePeriod; adjust?: KLineAdjust; limit?: number; beforeTimestamp?: number };
     result: KLineListResult;
   };
+  'market.todayLimitUp': { params: Record<string, never>; result: LimitUpSnapshot };
   'market.getIntraday': {
     params: { symbol: string; date?: string };
     result: IntradayResult;

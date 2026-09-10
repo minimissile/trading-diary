@@ -1,5 +1,6 @@
 export const routePaths = {
   home: '/',
+  todayLimitUp: '/today-limit-up',
   plans: '/plans',
   watchlist: '/watchlist',
   stockStrategy: '/stock-strategy',

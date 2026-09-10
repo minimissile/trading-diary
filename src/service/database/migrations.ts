@@ -919,4 +919,9 @@ export const migrations: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 35,
+    name: 'personal_watchlist_note',
+    sql: `ALTER TABLE personal_watchlist ADD COLUMN note TEXT NOT NULL DEFAULT '';`,
+  },
 ];

@@ -6,6 +6,10 @@ import type { IpcHandlerContext } from '../types';
 import type { PersonalWatchlistMethods } from '../../../shared/watchlist/personal';
 
 export function registerMarketHandlers({ window, service }: IpcHandlerContext): void {
+  ipcMain.handle(ipcChannels.marketTodayLimitUp, (event) => {
+    assertTrustedSender(event, window);
+    return service.request('market.todayLimitUp', {});
+  });
   ipcMain.handle(ipcChannels.marketGetIntraday, (event, input: { symbol: string; date?: string }) => {
     assertTrustedSender(event, window);
     return service.request('market.getIntraday', input);

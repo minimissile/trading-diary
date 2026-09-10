@@ -112,6 +112,8 @@ export type KLineAdjust = 'none' | 'forward' | 'backward';
 export interface KLineBar {
   /** 历史当日换手率，百分数；缺失时不能进行筹码估算。 */
   turnoverRate?: number;
+  /** 历史换手率补充来源。 */
+  turnoverRateSource?: 'tonghuashun';
   timestamp: number;
   open: number;
   high: number;

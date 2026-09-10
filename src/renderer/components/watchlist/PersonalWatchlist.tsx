@@ -1,7 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Dropdown, Empty, Input, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { Alert, Button, Dropdown, Empty, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { LineChartOutlined, MoreOutlined, ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  LineChartOutlined,
+  MoreOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  StarFilled,
+  StarOutlined,
+} from '@ant-design/icons';
 import type { MarketQuote } from '../../../shared/market/types';
 import type { QuoteSubscription } from '../../../shared/market/quote-stream';
 import type { PersonalWatchlistItem, WatchlistGroup } from '../../../shared/watchlist/personal';
@@ -9,6 +17,8 @@ import { instrumentPositionKey, marketLookupKey } from '../../../shared/market/i
 import { labelForVenue } from '../../../shared/market/venues';
 import { formatDateTime, formatPrice, ValueDisplay } from '../../lib/trading-format';
 import { hasReachedReminder, isWatchlistQuoteFresh, useWatchlistAction } from './watchlist-utils';
+import { WatchlistSettingsEditor } from './WatchlistEditors';
+import { invalidateAlerts } from '../../lib/queries/invalidate';
 import { WatchlistGroupsModal } from './WatchlistGroupsModal';
 import { useChartSourceState } from '../../hooks/useChartSourceState';
 import { useOpenChart } from '../../hooks/useOpenChart';
@@ -46,6 +56,8 @@ export function PersonalWatchlist({
   const [filter, setFilter] = useChartSourceState<Filter>('watchlist:personal:filter', 'all');
   const [sort, setSort] = useChartSourceState<Sort>('watchlist:personal:sort', 'manual');
   const openChart = useOpenChart();
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const editingItem = items.find((item) => item.id === editingItemId);
   const [manageGroups, setManageGroups] = useState(false);
   const { busy, run } = useWatchlistAction();
   const quoteMap = useMemo(() => new Map(quotes.map((quote) => [instrumentPositionKey(quote), quote])), [quotes]);
@@ -55,7 +67,7 @@ export function PersonalWatchlist({
   const effectiveGroupId = groupId === 'ungrouped' || groups.some((group) => group.id === groupId) ? groupId : 'all';
   const visible = items
     .filter((item) => {
-      const text = `${item.name} ${item.symbol} ${item.tags.join(' ')} ${item.latestLog ?? ''}`.toLowerCase();
+      const text = `${item.name} ${item.symbol} ${item.tags.join(' ')} ${item.note} ${item.latestLog ?? ''}`.toLowerCase();
       return (
         text.includes(search.trim().toLowerCase()) &&
         (effectiveGroupId === 'all' ||
@@ -204,6 +216,18 @@ export function PersonalWatchlist({
       ),
     },
     {
+      title: '备注',
+      key: 'note',
+      width: 200,
+      render: (_, row) => (
+        <Tooltip title={<span style={{ whiteSpace: 'pre-wrap' }}>{row.note || '点击添加备注'}</span>}>
+          <button type="button" className="watchlist-text-button watchlist-log-preview" onClick={() => setEditingItemId(row.id)}>
+            <span>{row.note || '添加备注'}</span>
+          </button>
+        </Tooltip>
+      ),
+    },
+    {
       title: '跟踪日志',
       key: 'logs',
       width: 245,
@@ -235,7 +259,7 @@ export function PersonalWatchlist({
     {
       title: '',
       key: 'actions',
-      width: 132,
+      width: 168,
       fixed: 'right',
       render: (_, row) => (
         <Space size={6}>
@@ -247,6 +271,27 @@ export function PersonalWatchlist({
           >
             图表
           </Button>
+          <Popconfirm
+            title={`从自选删除${row.name}？`}
+            description="将停止该自选的价格提醒，保留历史跟踪日志和交易记录。"
+            okText="删除"
+            cancelText="取消"
+            onConfirm={() =>
+              run(async () => {
+                await window.desktop.watchlist.remove(row.id);
+                await invalidateAlerts();
+              }, '已从自选删除')
+            }
+          >
+            <Button
+              size="small"
+              danger
+              disabled={busy}
+              icon={<DeleteOutlined />}
+              aria-label={`删除自选${row.name}`}
+              title="删除自选"
+            />
+          </Popconfirm>
           <Dropdown
             trigger={['click']}
             menu={{
@@ -372,7 +417,7 @@ export function PersonalWatchlist({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               prefix={<SearchOutlined />}
-              placeholder="搜索股票、标签或跟踪日志"
+              placeholder="搜索股票、标签、备注或日志"
             />
           </div>
         </div>
@@ -397,7 +442,7 @@ export function PersonalWatchlist({
           rowKey="id"
           size="small"
           pagination={false}
-          scroll={{ x: 1274 }}
+          scroll={{ x: 1510 }}
           loading={loading}
           locale={{
             emptyText: (
@@ -425,6 +470,9 @@ export function PersonalWatchlist({
           }}
         />
       </section>
+      {editingItem ? (
+        <WatchlistSettingsEditor key={editingItem.id} item={editingItem} groups={groups} onClose={() => setEditingItemId(null)} />
+      ) : null}
       {manageGroups ? <WatchlistGroupsModal groups={groups} onClose={() => setManageGroups(false)} /> : null}
     </>
   );

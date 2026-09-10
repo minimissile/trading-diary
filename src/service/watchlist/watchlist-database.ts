@@ -22,6 +22,7 @@ interface ItemRow {
   starred: number;
   position: number;
   tags_json: string;
+  note: string;
   waiting_for: string;
   invalidation: string;
   added_price_micros: number | null;
@@ -176,11 +177,12 @@ export class WatchlistDatabase {
     const current = this.get(id);
     this.db
       .prepare(
-        `UPDATE personal_watchlist SET starred = ?, tags_json = ?, waiting_for = ?, invalidation = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE personal_watchlist SET starred = ?, tags_json = ?, note = ?, waiting_for = ?, invalidation = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
         Number(changes.starred ?? current.starred),
         JSON.stringify([...new Set(changes.tags ?? current.tags)]),
+        changes.note ?? current.note,
         changes.waitingFor ?? current.waitingFor,
         changes.invalidation ?? current.invalidation,
         new Date().toISOString(),
@@ -342,6 +344,7 @@ export class WatchlistDatabase {
       position: row.position,
       groupIds,
       tags: JSON.parse(row.tags_json) as string[],
+      note: row.note,
       waitingFor: row.waiting_for,
       invalidation: row.invalidation,
       addedPrice: row.added_price_micros === null ? null : row.added_price_micros / 10_000,

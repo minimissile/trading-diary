@@ -1,4 +1,5 @@
 import type { SystemApi } from './trading-system/types';
+import type { LimitUpSnapshot } from './market/limit-up';
 import type { AlertEvent, AlertEventUserAction } from './alerts/event-types';
 import type { CreateChartAlertsInput, MovingAverageAlert } from './alerts/chart-alerts';
 import type { CompanyAssistantAskInput, CompanyAssistantResult } from './ai/company-assistant';
@@ -538,6 +539,7 @@ export interface DesktopApi {
     onStateChanged: (listener: (state: UpdateState) => void) => () => void;
   };
   market: {
+    todayLimitUp: () => Promise<LimitUpSnapshot>;
     resolve: (symbol: string) => Promise<InstrumentInfo>;
     search: (query: string, limit?: number, marketScopes?: string[], assetKind?: 'stock' | 'fund') => Promise<MarketSearchHit[]>;
     getQuote: (symbol: string) => Promise<MarketQuote>;

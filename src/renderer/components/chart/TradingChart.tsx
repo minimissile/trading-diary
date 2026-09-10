@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { dispose, init, type Chart } from 'klinecharts';
-import { Button } from 'antd';
 import { ChipDistribution } from './ChipDistribution';
 import { inferCnVenueFromSymbol, parseInstrumentPositionKey } from '../../../shared/market/instrument-id';
 import type { ChartTradeMarker } from '../../../shared/chart/trade-markers';
@@ -22,6 +21,7 @@ export interface TradingChartProps {
   showTradeMarkers: boolean;
   events?: ChartEvent[];
   showEvents?: boolean;
+  showChips?: boolean;
   onPaneHeightsChange: (heights: Record<string, number>) => void;
   onLoadError?: (message: string) => void;
   onDayClick?: (timestamp: number) => void;
@@ -33,7 +33,7 @@ const CHART_LAYOUT = { pane: { height: 72, minHeight: 36 } } as const;
 export function TradingChart(props: TradingChartProps): React.JSX.Element {
   const { data, mainIndicators, subIndicators, tradeMarkers, showTradeMarkers, events, showEvents } = props;
   const [hoveredEvent, setHoveredEvent] = useState<ChartEventHover | null>(null);
-  const [showChips, setShowChips] = useState(true);
+  const showChips = props.showChips ?? false;
   const [chipDay, setChipDay] = useState<{ data: KLineListResult; timestamp?: number }>();
   const venue = data ? (parseInstrumentPositionKey(data.symbol)?.venue ?? inferCnVenueFromSymbol(data.symbol)) : null;
   const canShowChips = data?.kind === 'stock' && data.period === '1d' && (venue === 'SH' || venue === 'SZ');
@@ -187,11 +187,6 @@ export function TradingChart(props: TradingChartProps): React.JSX.Element {
     <div className="trading-chart-with-chips">
       <div className="trading-chart-frame" onMouseLeave={() => setHoveredEvent(null)}>
         <div className="trading-chart-host" ref={containerRef} />
-        {canShowChips && (
-          <Button size="small" className="chip-toggle" onClick={() => setShowChips(!showChips)}>
-            {showChips ? '收起筹码' : '筹码分布'}
-          </Button>
-        )}
         {hoveredEvent ? (
           <div
             className="chart-event-tooltip"

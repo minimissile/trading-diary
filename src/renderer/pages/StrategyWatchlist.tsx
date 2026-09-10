@@ -1,8 +1,9 @@
+import { dividendTargetPrice, dividendTargetYields } from '../../shared/watchlist/dividend-targets';
 import { useMemo, useState } from 'react';
-import { Alert, Button, Drawer, Empty, Input, Segmented, Skeleton, Table, Tag, Tooltip } from 'antd';
+import { Alert, Button, Drawer, Empty, Input, Skeleton, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType, ColumnType } from 'antd/es/table';
 import { LineChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import type { DividendPoolItemLive, GrowthPoolItemLive, OverlapPoolItemLive, WatchlistPoolId } from '../../shared/api.types';
+import type { DividendPoolItemLive, GrowthPoolItemLive } from '../../shared/api.types';
 import type { DividendEvent } from '../../shared/api.types';
 import { useMarketSnapshotQuery, useWatchlistPoolSnapshotQuery, useWatchlistPoolsQuery } from '../lib/queries';
 import { formatPrice, ValueDisplay } from '../lib/trading-format';
@@ -10,11 +11,23 @@ import { useChartSourceState } from '../hooks/useChartSourceState';
 import { useOpenChart } from '../hooks/useOpenChart';
 import type { ChartStock } from '../lib/chart/chart-session';
 
-type PoolTab = WatchlistPoolId;
-
 function formatYield(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   return `${value.toFixed(2)}%`;
+}
+
+function LiveDividendYield({ value }: { value: number | null | undefined }): React.JSX.Element {
+  const intensity = value != null && Number.isFinite(value) ? Math.min(100, Math.max(0, (value - 5) * 20)) : 0;
+  return (
+    <span
+      style={value != null && value >= 5 ? {
+        color: `color-mix(in srgb, var(--ui-secondary-text), var(--ant-color-error) ${intensity}%)`,
+        fontWeight: 600,
+      } : undefined}
+    >
+      {formatYield(value)}
+    </span>
+  );
 }
 
 function stabilityColor(grade: string): string {
@@ -24,10 +37,15 @@ function stabilityColor(grade: string): string {
   return 'orange';
 }
 
-export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }): React.JSX.Element {
+export function StrategyWatchlist({
+  activePool,
+  onAdd,
+}: {
+  activePool: 'dividend' | 'growth';
+  onAdd: (symbol: string) => void;
+}): React.JSX.Element {
   const { pools, isLoading: loadingMeta } = useWatchlistPoolsQuery();
-  const [search, setSearch] = useChartSourceState('watchlist:strategy:search', '');
-  const [activePool, setActivePool] = useChartSourceState<PoolTab>('watchlist:strategy:pool', 'dividend');
+  const [search, setSearch] = useChartSourceState(`watchlist:${activePool}:search`, '');
   const openChart = useOpenChart();
   const {
     snapshot,
@@ -36,6 +54,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
     isFetching: refreshing,
     refetch: refetchSnapshot,
   } = useWatchlistPoolSnapshotQuery(activePool);
+  const [expandedTargets, setExpandedTargets] = useState<string[]>([]);
   const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
   const { snapshot: detailSnapshot, isLoading: detailLoading } = useMarketSnapshotQuery(detailSymbol);
 
@@ -77,7 +96,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
         key: 'liveYield',
         width: 108,
         align: 'right',
-        render: (_, row) => formatYield(row.liveYieldPercent),
+        render: (_, row) => <LiveDividendYield value={row.liveYieldPercent} />,
       },
       {
         title: '参考股息率',
@@ -178,7 +197,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
         key: 'yield',
         width: 108,
         align: 'right',
-        render: (_, row) => formatYield(row.liveYieldPercent),
+        render: (_, row) => <LiveDividendYield value={row.liveYieldPercent} />,
       },
       {
         title: '成长驱动',
@@ -204,77 +223,6 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
     [],
   );
 
-  const overlapColumns = useMemo<ColumnsType<OverlapPoolItemLive>>(
-    () => [
-      {
-        title: '标的',
-        key: 'symbol',
-        fixed: 'left',
-        width: 140,
-        render: (_, row) => (
-          <button className="watchlist-symbol-button" type="button" onClick={() => void openDetail(row.symbol)}>
-            <strong>{row.name}</strong>
-            <small>{row.symbol}</small>
-          </button>
-        ),
-      },
-      { title: '综合定位', dataIndex: 'positioning', width: 160 },
-      {
-        title: '最新价',
-        key: 'price',
-        width: 96,
-        align: 'right',
-        render: (_, row) => (row.quote?.price === null || row.quote?.price === undefined ? '—' : formatPrice(row.quote.price)),
-      },
-      {
-        title: '涨跌幅',
-        key: 'change',
-        width: 88,
-        align: 'right',
-        render: (_, row) => <ValueDisplay kind="percent" value={row.quote?.changePercent ?? null} />,
-      },
-      {
-        title: '实时股息率',
-        key: 'liveYield',
-        width: 108,
-        align: 'right',
-        render: (_, row) => formatYield(row.liveYieldPercent),
-      },
-      {
-        title: '参考股息率',
-        key: 'refYield',
-        width: 108,
-        align: 'right',
-        render: (_, row) => formatYield(row.referenceYieldPercent),
-      },
-      {
-        title: '营收 CAGR',
-        key: 'rev',
-        width: 100,
-        align: 'right',
-        render: (_, row) => formatYield(row.revenueCagrPercent),
-      },
-      {
-        title: '净利 CAGR',
-        key: 'profit',
-        width: 100,
-        align: 'right',
-        render: (_, row) => formatYield(row.profitCagrPercent),
-      },
-      {
-        title: '注意事项',
-        dataIndex: 'notes',
-        ellipsis: true,
-        render: (value: string) => (
-          <Tooltip title={value}>
-            <span>{value}</span>
-          </Tooltip>
-        ),
-      },
-    ],
-    [],
-  );
-
   const activeMeta = pools.find((pool) => pool.id === activePool) ?? snapshot?.meta;
   const matchesSearch = (row: { name: string; symbol: string }): boolean => {
     const query = search.trim().toLowerCase();
@@ -288,7 +236,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
           .filter(matchesSearch)
           .map((row) => ({ symbol: row.symbol, name: row.name, kind: row.quote?.kind ?? 'stock' }))
       : [];
-  const chartTitle = `策略观察池 · ${activeMeta?.title ?? '观察标的'}`;
+  const chartTitle = activePool === 'dividend' ? '分红股' : '成长股';
   const canOpenChart = !tableLoading && !snapshotError && chartItems.length > 0;
   const chartColumn = {
     title: '图表',
@@ -310,7 +258,7 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
   return (
     <div className="strategy-watchlist">
       <div className="watchlist-strategy-toolbar">
-        <span>按股息、成长与交集策略发现值得跟踪的标的</span>
+        <span>{activePool === 'dividend' ? '关注持续分红与股息表现' : '关注业绩增长与成长驱动'}</span>
         <Button icon={<ReloadOutlined spin={refreshing} />} loading={refreshing} onClick={() => void refetchSnapshot()}>
           刷新行情
         </Button>
@@ -368,11 +316,6 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
           </Button>
         </div>
         <div className="watchlist-controls">
-          <Segmented<PoolTab>
-            options={pools.map((pool) => ({ label: `${pool.title} ${pool.itemCount}`, value: pool.id }))}
-            value={activePool}
-            onChange={setActivePool}
-          />
           <Input
             className="watchlist-search"
             allowClear
@@ -401,7 +344,57 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
         ) : snapshot?.poolId === 'dividend' ? (
           <Table<DividendPoolItemLive>
             className="watchlist-table"
-            columns={[...dividendColumns, chartColumn]}
+            columns={[
+              ...dividendColumns,
+              {
+                title: '操作',
+                key: 'targets',
+                fixed: 'right',
+                width: 100,
+                render: (_, row) => (
+                  <Button
+                    size="small"
+                    aria-label={`${row.name}的股息率目标价`}
+                    aria-expanded={expandedTargets.includes(row.symbol)}
+                    onClick={() => setExpandedTargets((current) =>
+                      current.includes(row.symbol)
+                        ? current.filter((symbol) => symbol !== row.symbol)
+                        : [...current, row.symbol],
+                    )}
+                  >
+                    {expandedTargets.includes(row.symbol) ? '收起目标价' : '目标价'}
+                  </Button>
+                ),
+              },
+              chartColumn,
+            ]}
+            expandable={{
+              showExpandColumn: false,
+              expandedRowKeys: expandedTargets,
+              expandedRowRender: (row) => (
+                <div className="watchlist-dividend-targets">
+                  <div className="watchlist-dividend-targets-heading">
+                    <strong>股息率目标价</strong>
+                    <span>
+                      按 2025 年每股分红快照 ·{' '}
+                      {row.dividendPerShare2025 > 0 ? `¥${row.dividendPerShare2025}/股` : '暂无有效分红数据'} · 目标价 = 每股分红
+                      ÷ 目标股息率
+                    </span>
+                  </div>
+                  <div className="watchlist-dividend-target-grid">
+                    {dividendTargetYields.map((yieldPercent) => {
+                      const price = dividendTargetPrice(row.dividendPerShare2025, yieldPercent);
+                      return (
+                        <div className="watchlist-dividend-target" key={yieldPercent}>
+                          <span>{yieldPercent}%</span>
+                          <strong>{price === null ? '—' : `¥${price.toFixed(2)}`}</strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ),
+            }}
             dataSource={snapshot.items.filter(matchesSearch)}
             loading={tableLoading}
             locale={{
@@ -432,24 +425,6 @@ export function StrategyWatchlist({ onAdd }: { onAdd: (symbol: string) => void }
             pagination={false}
             rowKey="symbol"
             scroll={{ x: 1284 }}
-            size="small"
-          />
-        ) : snapshot?.poolId === 'overlap' ? (
-          <Table<OverlapPoolItemLive>
-            className="watchlist-table"
-            columns={[...overlapColumns, chartColumn]}
-            dataSource={snapshot.items.filter(matchesSearch)}
-            loading={tableLoading}
-            locale={{
-              emptyText: (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search.trim() ? '未找到匹配标的' : '当前观察池暂无标的'}>
-                  {search.trim() ? <Button onClick={() => setSearch('')}>清除搜索</Button> : null}
-                </Empty>
-              ),
-            }}
-            pagination={false}
-            rowKey="symbol"
-            scroll={{ x: 1100 }}
             size="small"
           />
         ) : !snapshotError ? (

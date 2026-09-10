@@ -204,6 +204,7 @@ const desktopApi: DesktopApi = {
     getRun: (id) => ipcRenderer.invoke(ipcChannels.quantResearchRun, { id }),
   },
   market: {
+    todayLimitUp: () => ipcRenderer.invoke(ipcChannels.marketTodayLimitUp),
     resolve: (symbol) => ipcRenderer.invoke(ipcChannels.marketResolve, { symbol }),
     search: (query, limit, marketScopes, assetKind) =>
       ipcRenderer.invoke(ipcChannels.marketSearch, { query, limit, marketScopes, assetKind }),

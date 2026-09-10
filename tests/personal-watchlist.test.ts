@@ -79,6 +79,21 @@ describe('personal watchlist persistence and reminders', () => {
     expect(database.watchlist.list()).toHaveLength(1);
   });
 
+  it('persists, edits and clears notes independently of tracking logs', () => {
+    const item = database.watchlist.add(instrument, null, { note: '行业净利润排名第 3' }).item;
+    database.close();
+    database = new AppDatabase(path.join(directory, 'app.sqlite'));
+    expect(database.watchlist.get(item.id).note).toBe('行业净利润排名第 3');
+    database.watchlist.update(item.id, { note: '行业净利润排名第 2' });
+    database.watchlist.update(item.id, { starred: true });
+    expect(database.watchlist.get(item.id).note).toBe('行业净利润排名第 2');
+    expect(database.watchlist.listLogs(item.id)).toEqual([]);
+    database.watchlist.remove(item.id);
+    expect(database.watchlist.list()).toHaveLength(0);
+    expect(database.watchlist.add(instrument, null, {}).item.note).toBe('行业净利润排名第 2');
+    expect(database.watchlist.update(item.id, { note: '' }).note).toBe('');
+  });
+
   it('does not invent or later backfill a missing or stale reference price', () => {
     const stale = { ...quote(), fetchedAt: '2020-01-01T00:00:00Z' };
     const item = database.watchlist.add(instrument, stale, {}).item;

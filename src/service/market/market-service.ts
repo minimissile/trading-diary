@@ -12,6 +12,7 @@ import type { InstrumentVenue } from '../../shared/market/venues';
 import { computeOtcFundDividendYield, listDividends, listUpcomingDividends } from './eastmoney/dividend-service';
 import { lookupHistoricalPriceOnDate as fetchHistoricalPriceOnDate } from './eastmoney/historical-price-service';
 import { listKlines as fetchKlines } from './eastmoney/kline-service';
+import { tonghuashunTurnoverProvider } from './tonghuashun-turnover';
 import { getIntraday } from './eastmoney/intraday-service';
 import { listNews } from './eastmoney/news-service';
 import { fetchFundBasicInformation } from './eastmoney/fund-profile-service';
@@ -98,7 +99,7 @@ export class MarketService {
     limit?: number,
     beforeTimestamp?: number,
   ): Promise<KLineListResult> {
-    return fetchKlines(symbol, period, adjust, limit, beforeTimestamp);
+    return fetchKlines(symbol, period, adjust, limit, beforeTimestamp).then((data) => tonghuashunTurnoverProvider.enrich(data));
   }
 
   lookupHistoricalPriceOnDate(symbol: string, dateKey: string) {

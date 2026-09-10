@@ -33,6 +33,7 @@ export interface PersonalWatchlistItem {
   position: number;
   groupIds: string[];
   tags: string[];
+  note: string;
   waitingFor: string;
   invalidation: string;
   addedPrice: number | null;
@@ -48,6 +49,7 @@ export interface WatchlistItemChanges {
   starred?: boolean;
   groupIds?: string[];
   tags?: string[];
+  note?: string;
   waitingFor?: string;
   invalidation?: string;
 }

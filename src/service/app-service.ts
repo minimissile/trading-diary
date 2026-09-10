@@ -351,6 +351,10 @@ export class AppService {
         const params = llmPreviewParamsSchema.parse(request.params);
         return previewPrompt(this.llmRunner, params.promptId, params.variables);
       }
+      case 'market.todayLimitUp': {
+        const { getTodayLimitUp } = await import('./market/limit-up-service');
+        return getTodayLimitUp();
+      }
       case 'market.resolve':
         return marketService.resolve(request.params.symbol);
       case 'market.search':

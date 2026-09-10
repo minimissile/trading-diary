@@ -534,3 +534,40 @@ body[data-background] .workspace-page.watchlist-page {
     overflow-x: auto;
   }
 }
+
+.watchlist-dividend-targets {
+  padding: 4px 12px 12px;
+}
+.watchlist-dividend-targets-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--ui-secondary-text);
+  font-size: 12px;
+}
+.watchlist-dividend-targets-heading strong {
+  color: var(--ui-text);
+}
+.watchlist-dividend-target-grid {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(76px, 1fr));
+  gap: 8px;
+}
+.watchlist-dividend-target {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-panel);
+  color: var(--ui-secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+.watchlist-dividend-target strong {
+  color: var(--ui-accent);
+  font-size: 15px;
+}

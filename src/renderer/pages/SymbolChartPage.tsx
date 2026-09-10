@@ -1,6 +1,7 @@
 import {
   ArrowLeftOutlined,
   BellOutlined,
+  BarChartOutlined,
   InfoCircleOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -75,6 +76,7 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
   const [settings, setSettings] = useState<ChartSettings>(() => readChartSettings(session?.settings));
   const [listOpen, setListOpen] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [chipsOpen, setChipsOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [chartError, setChartError] = useState<{ key: string; message: string } | null>(null);
   const [displayedData, setDisplayedData] = useState<KLineListResult>();
@@ -339,6 +341,17 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
           </Button>
           <Button
             size="small"
+            type={chipsOpen ? 'primary' : 'text'}
+            icon={<BarChartOutlined />}
+            aria-pressed={chipsOpen}
+            disabled={isIntraday || period !== '1d' || instrument?.kind !== 'stock' || (instrument.venue !== 'SH' && instrument.venue !== 'SZ')}
+            title="显示或收起筹码分布（沪深股票日线）"
+            onClick={() => setChipsOpen((open) => !open)}
+          >
+            筹码
+          </Button>
+          <Button
+            size="small"
             type={detailsOpen ? 'primary' : 'text'}
             icon={<InfoCircleOutlined />}
             aria-expanded={detailsOpen}
@@ -393,6 +406,7 @@ function ChartWorkspace({ session }: { session?: ChartSession }): React.JSX.Elem
               <div className="symbol-chart-canvas">
                 <TradingChart
                   data={displayedData}
+                  showChips={chipsOpen}
                   mainIndicators={indicators.main}
                   subIndicators={subIndicators}
                   paneHeights={settings.paneHeights}

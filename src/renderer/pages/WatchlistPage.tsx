@@ -11,7 +11,7 @@ import { reconnectWatchlistQuotes } from '../lib/queries/useLiveQuoteSnapshot';
 import { useChartSourceState } from '../hooks/useChartSourceState';
 
 export function WatchlistPage(): React.JSX.Element {
-  const [view, setView] = useChartSourceState<'personal' | 'strategy'>('watchlist:view', 'personal');
+  const [view, setView] = useChartSourceState<'personal' | 'dividend' | 'growth'>('watchlist:view', 'personal');
   const [addSeed, setAddSeed] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const personal = usePersonalWatchlistQuery();
@@ -39,11 +39,12 @@ export function WatchlistPage(): React.JSX.Element {
       </header>
       <div className="watchlist-view-tabs">
         <Segmented
-          value={view}
+          value={view === 'personal' || view === 'growth' ? view : 'dividend'}
           onChange={setView}
           options={[
             { value: 'personal', label: '我的自选' },
-            { value: 'strategy', label: '策略观察池' },
+            { value: 'dividend', label: '分红股' },
+            { value: 'growth', label: '成长股' },
           ]}
         />
       </div>
@@ -80,6 +81,8 @@ export function WatchlistPage(): React.JSX.Element {
         )
       ) : (
         <StrategyWatchlist
+          key={view}
+          activePool={view === 'growth' ? 'growth' : 'dividend'}
           onAdd={(symbol) => {
             if (personal.data && !personal.isError) setAddSeed(symbol);
           }}

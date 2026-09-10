@@ -105,6 +105,14 @@ export function WatchlistSettingsEditor({
           if (await run(() => window.desktop.watchlist.update(item.id, changes), '自选设置已保存')) onClose();
         }}
       >
+        <Form.Item label="备注" name="note">
+          <Input.TextArea
+            rows={3}
+            maxLength={2000}
+            showCount
+            placeholder="例如：2025 年净利润在行业排名第 3；可记录统计口径、数据来源等。"
+          />
+        </Form.Item>
         <Form.Item label="重点关注" name="starred" valuePropName="checked">
           <Switch />
         </Form.Item>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { symbolSchema } from '../primitives';
 export const marketServiceRequests = [
+  z.object({ id: z.uuid(), method: z.literal('market.todayLimitUp'), params: z.object({}).strict() }),
   z.object({
     id: z.uuid(),
     method: z.literal('market.resolve'),

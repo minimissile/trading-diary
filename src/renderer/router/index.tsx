@@ -6,6 +6,7 @@ import { AlertsPage } from '../pages/AlertsPage';
 import { AnalysisPage } from '../pages/AnalysisPage';
 import { DividendsPage } from '../pages/DividendsPage';
 import { HomePage } from '../pages/HomePage';
+import { TodayLimitUpPage } from '../pages/TodayLimitUpPage';
 import { ImportPage } from '../pages/ImportPage';
 import { PlaybookPage } from '../pages/PlaybookPage';
 import { JournalPage } from '../pages/JournalPage';
@@ -39,6 +40,7 @@ export function AppRouter(): React.JSX.Element {
         <Route path={routePaths.positionChart} element={<SymbolChartPage />} />
         <Route element={<AppShell />}>
           <Route path={routePaths.home} element={<HomePage />} />
+          <Route path={routePaths.todayLimitUp} element={<TodayLimitUpPage />} />
           <Route path={routePaths.plans} element={<PlansPage />} />
           <Route path={routePaths.watchlist} element={<WatchlistPage />} />
           <Route

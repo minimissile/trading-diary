@@ -15,13 +15,13 @@ export function ChipDistribution({ data, timestamp }: { data: KLineListResult; t
       ) : (
         <>
           <small>{new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(result.timestamp)} · 独立价格轴</small>
-          <svg viewBox="0 0 200 300" role="img" aria-label="各价位筹码占比，红色获利盘，绿色套牢盘">
+          <svg viewBox="0 0 260 300" role="img" aria-label="各价位筹码占比，红色获利盘，绿色套牢盘">
             {result.bins.map((bin, i) => (
               <rect
                 key={i}
-                x={58}
+                x={44}
                 y={285 - i * 1.8}
-                width={(bin.percent / maxPercent) * 140}
+                width={(bin.percent / maxPercent) * 210}
                 height={1.6}
                 fill={bin.price <= result.close ? 'var(--td-color-profit)' : 'var(--td-color-loss)'}
               >
@@ -31,7 +31,7 @@ export function ChipDistribution({ data, timestamp }: { data: KLineListResult; t
               </rect>
             ))}
             {[0, 75, 149].map((i) => (
-              <text key={i} x={0} y={289 - i * 1.8} fill="currentColor" fontSize={11}>
+              <text key={i} x={38} y={289 - i * 1.8} textAnchor="end" fill="currentColor" fontSize={10}>
                 {result.bins[i]!.price.toFixed(2)}
               </text>
             ))}
@@ -59,6 +59,7 @@ export function ChipDistribution({ data, timestamp }: { data: KLineListResult; t
             })}
           </dl>
           <small>红：获利盘 · 绿：套牢盘</small>
+          {data.bars.some((bar) => bar.turnoverRateSource === 'tonghuashun') && <small>历史换手率补充：同花顺</small>}
           <small>基于 {result.samples} 日价格与换手率估算，非真实持仓。移动十字光标查看历史。</small>
           {result.residual > 0.05 && <small>低换手样本，早期持仓影响较大。</small>}
         </>
